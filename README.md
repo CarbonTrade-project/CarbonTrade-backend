@@ -34,6 +34,6 @@ uv run python manage.py migrate
 uv run python manage.py runserver
 ```
 
-後台: http://127.0.0.1:8000/admin/ 帳密皆為admin
+後台: http://127.0.0.1:8000/admin/
 
 web: http://127.0.0.1:8000/api/items/
