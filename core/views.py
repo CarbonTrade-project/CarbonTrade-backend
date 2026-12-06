@@ -1,5 +1,11 @@
-from rest_framework import status, viewsets
+from dependency_injector.wiring import Provide, inject
+from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework import status
 from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from .containers import Container
 from .controllers import BaseTableController, CarbonTradeController
 from .models import (
     CarbonTradingRecord,
@@ -26,99 +32,357 @@ from .serializers import (
     SensorSerializer,
 )
 
+PAGINATION_PARAMS = [
+    OpenApiParameter(name="page", type=int, default=1, description="頁碼"),
+    OpenApiParameter(name="limit", type=int, default=50, description="每頁筆數"),
+]
 
-class BaseControllerViewSet(viewsets.ModelViewSet):
-    controller_class = BaseTableController
 
-    def get_queryset(self):
-        queryset = super().get_queryset()
-        return self.controller_class.filter_queryset(
-            queryset, self.request.query_params
+def paginate_queryset(queryset, query_params):
+    try:
+        page = max(int(query_params.get("page", 1)), 1)
+        limit = max(int(query_params.get("limit", 50)), 1)
+    except ValueError:
+        page, limit = 1, 50
+    start = (page - 1) * limit
+    return queryset[start : start + limit]
+
+
+class FactoryListAPIView(APIView):
+    @extend_schema(
+        parameters=PAGINATION_PARAMS
+        + [
+            OpenApiParameter(name="factory_index", type=str, description="工廠編號"),
+            OpenApiParameter(name="name", type=str, description="工廠名稱"),
+            OpenApiParameter(name="purpose", type=str, description="用途"),
+        ],
+        responses=FactorySerializer(many=True),
+    )
+    @inject
+    def get(
+        self,
+        request,
+        controller: BaseTableController = Provide[Container.base_controller],
+    ):
+        queryset = controller.filter_queryset(
+            Factory.objects.all(), request.query_params
         )
-
-    def list(self, request, *args, **kwargs):
-        queryset = self.filter_queryset(self.get_queryset())
-        serializer = self.get_serializer(queryset, many=True)
+        queryset = paginate_queryset(queryset, request.query_params)
+        serializer = FactorySerializer(queryset, many=True)
         return Response(serializer.data)
 
-    def retrieve(self, request, *args, **kwargs):
-        instance = self.get_object()
-        serializer = self.get_serializer(instance)
-        return Response(serializer.data)
-
-    def create(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data)
+    @extend_schema(request=FactorySerializer, responses=FactorySerializer)
+    def post(self, request):
+        serializer = FactorySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        self.perform_create(serializer)
+        serializer.save()
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
-    def update(self, request, *args, **kwargs):
-        partial = kwargs.pop("partial", False)
-        instance = self.get_object()
-        serializer = self.get_serializer(instance, data=request.data, partial=partial)
-        serializer.is_valid(raise_exception=True)
-        self.perform_update(serializer)
+
+class FactoryDetailAPIView(APIView):
+    @extend_schema(responses=FactorySerializer)
+    def get(self, request, pk):
+        instance = get_object_or_404(Factory, pk=pk)
+        serializer = FactorySerializer(instance)
         return Response(serializer.data)
 
-    def partial_update(self, request, *args, **kwargs):
-        kwargs["partial"] = True
-        return self.update(request, *args, **kwargs)
+    @extend_schema(request=FactorySerializer, responses=FactorySerializer)
+    def put(self, request, pk):
+        instance = get_object_or_404(Factory, pk=pk)
+        serializer = FactorySerializer(instance, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
 
-    def destroy(self, request, *args, **kwargs):
-        instance = self.get_object()
-        self.perform_destroy(instance)
+    @extend_schema(request=FactorySerializer, responses=FactorySerializer)
+    def patch(self, request, pk):
+        instance = get_object_or_404(Factory, pk=pk)
+        serializer = FactorySerializer(instance, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+    @extend_schema(responses={204: None})
+    def delete(self, request, pk):
+        instance = get_object_or_404(Factory, pk=pk)
+        instance.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class FactoryViewSet(BaseControllerViewSet):
-    queryset = Factory.objects.all()
-    serializer_class = FactorySerializer
+class SensorListAPIView(APIView):
+    @extend_schema(parameters=PAGINATION_PARAMS, responses=SensorSerializer(many=True))
+    @inject
+    def get(
+        self,
+        request,
+        controller: BaseTableController = Provide[Container.base_controller],
+    ):
+        queryset = controller.filter_queryset(
+            Sensor.objects.all(), request.query_params
+        )
+        queryset = paginate_queryset(queryset, request.query_params)
+        serializer = SensorSerializer(queryset, many=True)
+        return Response(serializer.data)
+
+    @extend_schema(request=SensorSerializer, responses=SensorSerializer)
+    def post(self, request):
+        serializer = SensorSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
-class SensorViewSet(BaseControllerViewSet):
-    queryset = Sensor.objects.all()
-    serializer_class = SensorSerializer
+class SensorDetailAPIView(APIView):
+    @extend_schema(responses=SensorSerializer)
+    def get(self, request, pk):
+        instance = get_object_or_404(Sensor, pk=pk)
+        return Response(SensorSerializer(instance).data)
+
+    @extend_schema(request=SensorSerializer, responses=SensorSerializer)
+    def put(self, request, pk):
+        instance = get_object_or_404(Sensor, pk=pk)
+        serializer = SensorSerializer(instance, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+    @extend_schema(responses={204: None})
+    def delete(self, request, pk):
+        get_object_or_404(Sensor, pk=pk).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class EmployeeViewSet(BaseControllerViewSet):
-    queryset = Employee.objects.all()
-    serializer_class = EmployeeSerializer
+class EmployeeListAPIView(APIView):
+    @extend_schema(
+        parameters=PAGINATION_PARAMS, responses=EmployeeSerializer(many=True)
+    )
+    @inject
+    def get(
+        self,
+        request,
+        controller: BaseTableController = Provide[Container.base_controller],
+    ):
+        queryset = controller.filter_queryset(
+            Employee.objects.all(), request.query_params
+        )
+        queryset = paginate_queryset(queryset, request.query_params)
+        return Response(EmployeeSerializer(queryset, many=True).data)
+
+    @extend_schema(request=EmployeeSerializer, responses=EmployeeSerializer)
+    def post(self, request):
+        serializer = EmployeeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
-class SensorDataViewSet(BaseControllerViewSet):
-    queryset = SensorData.objects.all()[:500]
-    serializer_class = SensorDataSerializer
+class EmployeeDetailAPIView(APIView):
+    @extend_schema(responses=EmployeeSerializer)
+    def get(self, request, pk):
+        instance = get_object_or_404(Employee, pk=pk)
+        return Response(EmployeeSerializer(instance).data)
+
+    @extend_schema(request=EmployeeSerializer, responses=EmployeeSerializer)
+    def put(self, request, pk):
+        instance = get_object_or_404(Employee, pk=pk)
+        serializer = EmployeeSerializer(instance, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+    @extend_schema(responses={204: None})
+    def delete(self, request, pk):
+        get_object_or_404(Employee, pk=pk).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class LogViewSet(BaseControllerViewSet):
-    queryset = Log.objects.all()[:500]
-    serializer_class = LogSerializer
+class SensorDataListAPIView(APIView):
+    @extend_schema(
+        parameters=PAGINATION_PARAMS, responses=SensorDataSerializer(many=True)
+    )
+    @inject
+    def get(
+        self,
+        request,
+        controller: BaseTableController = Provide[Container.base_controller],
+    ):
+        queryset = controller.filter_queryset(
+            SensorData.objects.all(), request.query_params
+        )
+        queryset = paginate_queryset(queryset, request.query_params)
+        return Response(SensorDataSerializer(queryset, many=True).data)
 
 
-class ErrorViewSet(BaseControllerViewSet):
-    queryset = Error.objects.all()
-    serializer_class = ErrorSerializer
+class LogListAPIView(APIView):
+    @extend_schema(parameters=PAGINATION_PARAMS, responses=LogSerializer(many=True))
+    @inject
+    def get(
+        self,
+        request,
+        controller: BaseTableController = Provide[Container.base_controller],
+    ):
+        queryset = controller.filter_queryset(Log.objects.all(), request.query_params)
+        queryset = paginate_queryset(queryset, request.query_params)
+        return Response(LogSerializer(queryset, many=True).data)
 
 
-class DetectionViewSet(BaseControllerViewSet):
-    queryset = Detection.objects.all()
-    serializer_class = DetectionSerializer
+class ErrorListAPIView(APIView):
+    @extend_schema(parameters=PAGINATION_PARAMS, responses=ErrorSerializer(many=True))
+    @inject
+    def get(
+        self,
+        request,
+        controller: BaseTableController = Provide[Container.base_controller],
+    ):
+        queryset = controller.filter_queryset(
+            Error.objects.all(), request.query_params
+        )
+        queryset = paginate_queryset(queryset, request.query_params)
+        return Response(ErrorSerializer(queryset, many=True).data)
+
+    @extend_schema(request=ErrorSerializer, responses=ErrorSerializer)
+    def post(self, request):
+        serializer = ErrorSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
-class HandlingViewSet(BaseControllerViewSet):
-    queryset = Handling.objects.all()
-    serializer_class = HandlingSerializer
+class ErrorDetailAPIView(APIView):
+    @extend_schema(responses=ErrorSerializer)
+    def get(self, request, pk):
+        instance = get_object_or_404(Error, pk=pk)
+        return Response(ErrorSerializer(instance).data)
+
+    @extend_schema(request=ErrorSerializer, responses=ErrorSerializer)
+    def patch(self, request, pk):
+        instance = get_object_or_404(Error, pk=pk)
+        serializer = ErrorSerializer(instance, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
 
 
-class ExchangeViewSet(BaseControllerViewSet):
-    queryset = Exchange.objects.all()
-    serializer_class = ExchangeSerializer
+class DetectionListAPIView(APIView):
+    @extend_schema(
+        parameters=PAGINATION_PARAMS, responses=DetectionSerializer(many=True)
+    )
+    @inject
+    def get(
+        self,
+        request,
+        controller: BaseTableController = Provide[Container.base_controller],
+    ):
+        queryset = controller.filter_queryset(
+            Detection.objects.all(), request.query_params
+        )
+        queryset = paginate_queryset(queryset, request.query_params)
+        return Response(DetectionSerializer(queryset, many=True).data)
+
+    @extend_schema(request=DetectionSerializer, responses=DetectionSerializer)
+    def post(self, request):
+        serializer = DetectionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
-class CarbonTradingRecordViewSet(BaseControllerViewSet):
-    queryset = CarbonTradingRecord.objects.all()
-    serializer_class = CarbonTradingRecordSerializer
-    controller_class = CarbonTradeController
+class HandlingListAPIView(APIView):
+    @extend_schema(
+        parameters=PAGINATION_PARAMS, responses=HandlingSerializer(many=True)
+    )
+    @inject
+    def get(
+        self,
+        request,
+        controller: BaseTableController = Provide[Container.base_controller],
+    ):
+        queryset = controller.filter_queryset(
+            Handling.objects.all(), request.query_params
+        )
+        queryset = paginate_queryset(queryset, request.query_params)
+        return Response(HandlingSerializer(queryset, many=True).data)
 
-    def perform_create(self, serializer):
-        self.controller_class.execute_trade(serializer)
+    @extend_schema(request=HandlingSerializer, responses=HandlingSerializer)
+    def post(self, request):
+        serializer = HandlingSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class ExchangeListAPIView(APIView):
+    @extend_schema(
+        parameters=PAGINATION_PARAMS, responses=ExchangeSerializer(many=True)
+    )
+    @inject
+    def get(
+        self,
+        request,
+        controller: BaseTableController = Provide[Container.base_controller],
+    ):
+        queryset = controller.filter_queryset(
+            Exchange.objects.all(), request.query_params
+        )
+        queryset = paginate_queryset(queryset, request.query_params)
+        return Response(ExchangeSerializer(queryset, many=True).data)
+
+    @extend_schema(request=ExchangeSerializer, responses=ExchangeSerializer)
+    def post(self, request):
+        serializer = ExchangeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class CarbonTradingRecordListAPIView(APIView):
+    @extend_schema(
+        parameters=PAGINATION_PARAMS,
+        responses=CarbonTradingRecordSerializer(many=True),
+    )
+    @inject
+    def get(
+        self,
+        request,
+        controller: CarbonTradeController = Provide[Container.carbon_trade_controller],
+    ):
+        queryset = controller.filter_queryset(
+            CarbonTradingRecord.objects.all(), request.query_params
+        )
+        queryset = paginate_queryset(queryset, request.query_params)
+        return Response(CarbonTradingRecordSerializer(queryset, many=True).data)
+
+    @extend_schema(
+        request=CarbonTradingRecordSerializer,
+        responses=CarbonTradingRecordSerializer,
+    )
+    @inject
+    def post(
+        self,
+        request,
+        controller: CarbonTradeController = Provide[Container.carbon_trade_controller],
+    ):
+        serializer = CarbonTradingRecordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        controller.execute_trade(serializer)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class CarbonTradingRecordDetailAPIView(APIView):
+    @extend_schema(responses=CarbonTradingRecordSerializer)
+    def get(self, request, pk):
+        instance = get_object_or_404(CarbonTradingRecord, pk=pk)
+        return Response(CarbonTradingRecordSerializer(instance).data)
+
+    @extend_schema(
+        request=CarbonTradingRecordSerializer,
+        responses=CarbonTradingRecordSerializer,
+    )
+    def patch(self, request, pk):
+        instance = get_object_or_404(CarbonTradingRecord, pk=pk)
+        serializer = CarbonTradingRecordSerializer(
+            instance, data=request.data, partial=True
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
