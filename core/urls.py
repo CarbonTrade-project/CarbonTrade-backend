@@ -15,7 +15,6 @@ from .views import (
 
 router = DefaultRouter()
 
-# 將全部 10 個 ViewSet 統一註冊（注射）進 Router
 router.register(r"factorys", FactoryViewSet, basename="factorys")
 router.register(r"sensors", SensorViewSet, basename="sensors")
 router.register(r"employees", EmployeeViewSet, basename="employees")
