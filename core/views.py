@@ -1,6 +1,5 @@
-import json
-from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
+from rest_framework import viewsets
+from .controllers import BaseTableController, CarbonTradeController
 from .models import (
     CarbonTradingRecord,
     Detection,
@@ -13,44 +12,81 @@ from .models import (
     Sensor,
     SensorData,
 )
-
-# 1. 建立資料表對照表（網址路徑名稱 -> 對應的 Model 類別）
-MODEL_MAP = {
-    "factorys": Factory,
-    "sensors": Sensor,
-    "employees": Employee,
-    "sensor_datas": SensorData,
-    "logs": Log,
-    "errors": Error,
-    "detection": Detection,
-    "handling": Handling,
-    "exchanges": Exchange,
-    "carbon_trading_records": CarbonTradingRecord,
-}
+from .serializers import (
+    CarbonTradingRecordSerializer,
+    DetectionSerializer,
+    EmployeeSerializer,
+    ErrorSerializer,
+    ExchangeSerializer,
+    FactorySerializer,
+    HandlingSerializer,
+    LogSerializer,
+    SensorDataSerializer,
+    SensorSerializer,
+)
 
 
-@csrf_exempt
-def table_api(request, table_name):
-    # 根據前端呼叫的網址，取出對應的 Model
-    model = MODEL_MAP.get(table_name)
-    if not model:
-        return JsonResponse(
-            {
-                "error": f"找不到資料表 '{table_name}'",
-                "available_tables": list(MODEL_MAP.keys()),
-            },
-            status=404,
+class BaseControllerViewSet(viewsets.ModelViewSet):
+    """共用的 ViewSet 基底類別，自動將查詢請求導向 Controller 過濾"""
+    controller_class = BaseTableController
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        return self.controller_class.filter_queryset(
+            queryset, self.request.query_params
         )
 
-    # 3. GET：查詢資料（支援 ?欄位=值 的條件過濾，例如 ?factory_index=B000000001）
-    if request.method == "GET":
-        filters = request.GET.dict()
-        try:
-            # 預設最多回傳 500 筆，避免 sensor_datas 一萬多筆把前端網頁卡死
-            limit = int(filters.pop("limit", 500))
-            queryset = model.objects.filter(**filters).values()[:limit]
-            return JsonResponse(
-                {"table": table_name, "count": len(queryset), "data": list(queryset)}
-            )
-        except Exception as e:
-            return JsonResponse({"error": f"查詢條件錯誤: {str(e)}"}, status=400)
+
+class FactoryViewSet(BaseControllerViewSet):
+    queryset = Factory.objects.all()
+    serializer_class = FactorySerializer
+
+
+class SensorViewSet(BaseControllerViewSet):
+    queryset = Sensor.objects.all()
+    serializer_class = SensorSerializer
+
+
+class EmployeeViewSet(BaseControllerViewSet):
+    queryset = Employee.objects.all()
+    serializer_class = EmployeeSerializer
+
+
+class SensorDataViewSet(BaseControllerViewSet):
+    # 限制預設只取前 500 筆，避免 10,080 筆資料一次回傳造成前端卡頓
+    queryset = SensorData.objects.all()[:500]
+    serializer_class = SensorDataSerializer
+
+
+class LogViewSet(BaseControllerViewSet):
+    queryset = Log.objects.all()[:500]
+    serializer_class = LogSerializer
+
+
+class ErrorViewSet(BaseControllerViewSet):
+    queryset = Error.objects.all()
+    serializer_class = ErrorSerializer
+
+
+class DetectionViewSet(BaseControllerViewSet):
+    queryset = Detection.objects.all()
+    serializer_class = DetectionSerializer
+
+
+class HandlingViewSet(BaseControllerViewSet):
+    queryset = Handling.objects.all()
+    serializer_class = HandlingSerializer
+
+
+class ExchangeViewSet(BaseControllerViewSet):
+    queryset = Exchange.objects.all()
+    serializer_class = ExchangeSerializer
+
+
+class CarbonTradingRecordViewSet(BaseControllerViewSet):
+    queryset = CarbonTradingRecord.objects.all()
+    serializer_class = CarbonTradingRecordSerializer
+    controller_class = CarbonTradeController
+
+    # 覆寫新增動作，交由 CarbonTradeController 執行交易邏輯
+    def perform_create(self, serializer):
+        self.controller_class.execute_trade(serializer)
