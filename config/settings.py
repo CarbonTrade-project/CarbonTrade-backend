@@ -45,8 +45,19 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
-    'core',
+    "drf_spectacular",
+    "core",
 ]
+REST_FRAMEWORK = {
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+}
+
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "API 文件",
+    "VERSION": "1.0.0",
+}
+
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -86,8 +97,6 @@ DATABASES = {
         default=os.environ.get('DATABASE_URL'),
     )
 }
-
-
 
 
 # Password validation

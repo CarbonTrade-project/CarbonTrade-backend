@@ -1,4 +1,5 @@
-from rest_framework import viewsets
+from rest_framework import status, viewsets
+from rest_framework.response import Response
 from .controllers import BaseTableController, CarbonTradeController
 from .models import (
     CarbonTradingRecord,
@@ -27,13 +28,46 @@ from .serializers import (
 
 
 class BaseControllerViewSet(viewsets.ModelViewSet):
-    """共用的 ViewSet 基底類別，自動將查詢請求導向 Controller 過濾"""
     controller_class = BaseTableController
+
     def get_queryset(self):
         queryset = super().get_queryset()
         return self.controller_class.filter_queryset(
             queryset, self.request.query_params
         )
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(serializer.data)
+
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        serializer = self.get_serializer(instance)
+        return Response(serializer.data)
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        self.perform_create(serializer)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    def update(self, request, *args, **kwargs):
+        partial = kwargs.pop("partial", False)
+        instance = self.get_object()
+        serializer = self.get_serializer(instance, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        self.perform_update(serializer)
+        return Response(serializer.data)
+
+    def partial_update(self, request, *args, **kwargs):
+        kwargs["partial"] = True
+        return self.update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        self.perform_destroy(instance)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class FactoryViewSet(BaseControllerViewSet):
@@ -52,7 +86,6 @@ class EmployeeViewSet(BaseControllerViewSet):
 
 
 class SensorDataViewSet(BaseControllerViewSet):
-    # 限制預設只取前 500 筆，避免 10,080 筆資料一次回傳造成前端卡頓
     queryset = SensorData.objects.all()[:500]
     serializer_class = SensorDataSerializer
 
@@ -87,6 +120,5 @@ class CarbonTradingRecordViewSet(BaseControllerViewSet):
     serializer_class = CarbonTradingRecordSerializer
     controller_class = CarbonTradeController
 
-    # 覆寫新增動作，交由 CarbonTradeController 執行交易邏輯
     def perform_create(self, serializer):
         self.controller_class.execute_trade(serializer)
