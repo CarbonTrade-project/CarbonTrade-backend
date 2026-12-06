@@ -1,28 +1,222 @@
 from django.db import models
 
-# Create your models here.
-
-class Item(models.Model):
-    name = models.CharField(max_length=100)
-    description = models.TextField(blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        db_table = 'items'  # 指定在 Neon PostgreSQL 中的實際資料表名稱
-
-    def __str__(self):
-        return self.name
-
-
-class TradeRecord(models.Model):
-    buyer = models.CharField(max_length=100)          # 買方名稱 (文字)
-    seller = models.CharField(max_length=100)         # 賣方名稱 (文字)
-    amount = models.IntegerField()                    # 交易碳權噸數 (整數)
-    price_per_ton = models.DecimalField(max_digits=10, decimal_places=2)  # 每噸單價 (小數)
-    traded_at = models.DateTimeField(auto_now_add=True) # 交易時間 (自動填入)
+# 廠房
+class Factory(models.Model):
+    factory_index = models.CharField(max_length=10, unique=True, verbose_name='工廠編號')
+    name = models.CharField(max_length=50, verbose_name='工廠名稱')
+    address = models.CharField(max_length=255, verbose_name='地址')
+    purpose = models.CharField(max_length=100, verbose_name='用途')
+    remaining_carbon_quota = models.DecimalField(max_digits=12, decimal_places=2, verbose_name='剩餘碳額度')
 
     class Meta:
-        db_table = 'trade_records'  # 在 NeonDB 顯示的實際資料表名稱
+        db_table = 'factorys'
+    
+    def __str__(self):
+        return f'{self.factory_index} - {self.name}'
+
+
+# 感測器
+class Sensor(models.Model):
+    sensor_index = models.CharField(max_length=10, unique=True, verbose_name='感測器編號')
+    brand_model = models.CharField(max_length=50, verbose_name='廠牌型號')
+    data_range = models.TextField(blank=True, verbose_name='資料範圍')
+    remark = models.TextField(blank=True, verbose_name='備註')
+    
+    factory = models.ForeignKey(
+        Factory,
+        to_field='factory_index',
+        db_column='factory_index',
+        on_delete=models.CASCADE,
+        related_name='sensors',
+        verbose_name='建築編號',
+    )
+
+    class Meta:
+        db_table = 'sensors'
 
     def __str__(self):
-        return f"{self.buyer} 購買 {self.amount} 噸"
+        return f'{self.sensor_index} ({self.brand_model})'
+
+
+# 員工
+class Employee(models.Model):
+    employee_index = models.CharField(max_length=10, unique=True, verbose_name='員工編號')
+    name = models.CharField(max_length=100, verbose_name='姓名')
+    title = models.CharField(max_length=20, verbose_name='職稱')
+    phone = models.CharField(max_length=10, verbose_name='電話')
+    
+    factory = models.ForeignKey(
+        Factory,
+        to_field='factory_index',
+        db_column='factory_index',
+        on_delete=models.CASCADE,
+        related_name='employees',
+        verbose_name='建築編號',
+    )
+    
+    class Meta:
+        db_table = 'employees'
+    
+    def __str__(self):
+        return f'{self.employee_index} - {self.name}'
+
+
+# 感測器資料
+class SensorData(models.Model):
+    data_index = models.CharField(max_length=10, unique=True, verbose_name='資料編號')
+    timestamp = models.DateTimeField(verbose_name='時間戳')
+    data_type = models.CharField(max_length=100, verbose_name='資料型態')
+    value = models.DecimalField(max_digits=14, decimal_places=4, verbose_name='數值')
+    
+    sensor = models.ForeignKey(
+        Sensor,
+        to_field='sensor_index',
+        db_column='sensor_index',
+        on_delete=models.CASCADE,
+        related_name='sensor_datas',
+        verbose_name='感測器編號',
+    )
+    
+    class Meta:
+        db_table = 'sensor_datas'
+        
+    def __str__(self):
+        return f'{self.data_index} ({self.data_type}: {self.value})'
+
+
+# 日誌
+class Log(models.Model):
+    log_index = models.CharField(max_length=10, unique=True, verbose_name='日誌編號')
+    timestamp = models.DateTimeField(verbose_name='時間戳')
+    content = models.TextField(verbose_name='日誌內容')
+    
+    sensor = models.ForeignKey(
+        Sensor,
+        to_field='sensor_index',
+        db_column='sensor_index',
+        on_delete=models.CASCADE,
+        related_name='logs',
+        verbose_name='感測器編號',
+    )
+    
+    class Meta:
+        db_table = 'logs'
+        
+    def __str__(self):
+        return f'{self.log_index} ({self.timestamp})'
+
+
+# 異常
+class Error(models.Model):
+    error_index = models.CharField(max_length=10, unique=True, verbose_name='異常編號')
+    error_type = models.CharField(max_length=50, verbose_name='異常類型')
+    description = models.TextField(verbose_name='異常描述')
+    event = models.TextField(verbose_name='事件')
+    is_handled = models.BooleanField(default=False, verbose_name='處理情況')
+    
+    class Meta:
+        db_table = 'errors'
+        
+    def __str__(self):
+        return f'{self.error_index} - {self.error_type}'
+
+
+# 發現
+class Detection(models.Model):
+    log = models.ForeignKey(
+        Log,
+        to_field='log_index',
+        db_column='log_index',
+        on_delete=models.CASCADE,
+        related_name='detections',
+        verbose_name='日誌編號',
+    )
+    error = models.ForeignKey(
+        Error,
+        to_field='error_index',
+        db_column='error_index',
+        on_delete=models.CASCADE,
+        related_name='detections',
+        verbose_name='異常編號',
+    )
+    
+    class Meta:
+        db_table = 'detection'
+        unique_together = ('log', 'error')  # 複合唯一鍵
+    
+    def __str__(self):
+        return f'{self.log_id} -> {self.error_id}'
+
+
+# 處理
+class Handling(models.Model):
+    error = models.ForeignKey(
+        Error,
+        to_field='error_index',
+        db_column='error_index',
+        on_delete=models.CASCADE,
+        related_name='handlings',
+        verbose_name='異常編號',
+    )
+    
+    employee = models.ForeignKey(
+        Employee,
+        to_field='employee_index',
+        db_column='employee_index',
+        on_delete=models.CASCADE,
+        related_name='handlings',
+        verbose_name='員工編號',
+    )
+    
+    class Meta:
+        db_table = 'handling'
+        unique_together = ('error', 'employee')  # 複合唯一鍵
+    
+    def __str__(self):
+        return f'{self.error_id} 由 {self.employee_id} 處理'
+
+
+# 9. 交易所 (4筆)
+class Exchange(models.Model):
+    name = models.CharField(max_length=100, unique=True, verbose_name='交易所名稱')
+    country = models.CharField(max_length=50, verbose_name='交易所國家')
+    currency = models.CharField(max_length=10, verbose_name='貨幣單位')
+    
+    class Meta:
+        db_table = 'exchanges'
+        
+    def __str__(self):
+        return f'{self.name} ({self.currency})'
+
+
+# 10. 碳交易紀錄 (96筆)
+class CarbonTradingRecord(models.Model):
+    record_index = models.CharField(max_length=10, unique=True, verbose_name='交易紀錄表編號')
+    traded_at = models.DateTimeField(verbose_name='交易時間')
+    amount = models.IntegerField(verbose_name='交易數量')
+    unit_price = models.DecimalField(max_digits=12, decimal_places=2, verbose_name='交易單價')
+    is_paid = models.BooleanField(default=False, verbose_name='是否收款')
+    
+    exchange = models.ForeignKey(
+        Exchange,
+        to_field='name',
+        db_column='exchange_name',
+        on_delete=models.CASCADE,
+        related_name='trading_records',
+        verbose_name='交易所',
+    )
+    
+    factory = models.ForeignKey(
+        Factory,
+        to_field='factory_index',
+        db_column='factory_index',
+        on_delete=models.CASCADE,
+        related_name='trading_records',
+        verbose_name='建築編號',
+    )
+    
+    class Meta:
+        db_table = 'carbon_trading_records'
+    
+    def __str__(self):
+        return f'{self.record_index} ({self.factory_id} - {self.amount}噸)'
