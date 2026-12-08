@@ -14,6 +14,7 @@ from .serializers import EmployeeSerializer, FactorySerializer
 
 
 class FactoryListAPIView(APIView):
+    # 定義操控哪些參數
     @extend_schema(
         parameters=PAGINATION_PARAMS
         + [
@@ -23,34 +24,42 @@ class FactoryListAPIView(APIView):
         ],
         responses=FactorySerializer(many=True),
     )
+    # 全域依賴容器(Container)自動注入 BaseTableController 實例
     @inject
     def get(
         self,
         request,
         controller: BaseTableController = Provide[Container.base_controller],
     ):
-        queryset = controller.filter_queryset(
-            Factory.objects.all(), request.query_params
-        )
+        # 通用資料表邏輯控制器：處理動態查詢參數過濾
+        queryset = controller.filter_queryset(Factory.objects.all(), request.query_params)
+        # 復原分頁與每頁資料筆數
         queryset = paginate_queryset(queryset, request.query_params)
+        # 支援資料庫物件與網路傳輸格式間轉換，many=True 告訴序列化器傳入的是多筆資料清單而非單一物件, 所以回傳會是陣列
         serializer = FactorySerializer(queryset, many=True)
         return Response(serializer.data)
 
+    # 新增一筆資料
     @extend_schema(request=FactorySerializer, responses=FactorySerializer)
     def post(self, request):
+        # 獲取?後的資料, 並反序列化
         serializer = FactorySerializer(data=request.data)
+        # 檢查一遍欄位
         serializer.is_valid(raise_exception=True)
+        # 寫入資料庫
         serializer.save()
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
-
+# 針對特定廠房做查詢(GET)、全部更改(PUT)、部分更改(patch)與刪除(DELETE)
 class FactoryDetailAPIView(APIView):
+    # 單筆查詢
     @extend_schema(responses=FactorySerializer)
     def get(self, request, pk):
         instance = get_object_or_404(Factory, pk=pk)
         serializer = FactorySerializer(instance)
         return Response(serializer.data)
 
+    # 單筆全部更改
     @extend_schema(request=FactorySerializer, responses=FactorySerializer)
     def put(self, request, pk):
         instance = get_object_or_404(Factory, pk=pk)
@@ -59,14 +68,17 @@ class FactoryDetailAPIView(APIView):
         serializer.save()
         return Response(serializer.data)
 
+    # 單筆部分更改，為了修改剩餘炭餘額
     @extend_schema(request=FactorySerializer, responses=FactorySerializer)
     def patch(self, request, pk):
         instance = get_object_or_404(Factory, pk=pk)
+        # partial=True DRF 會關閉必填欄位檢查
         serializer = FactorySerializer(instance, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
-
+    
+    # 單筆刪除
     @extend_schema(responses={204: None})
     def delete(self, request, pk):
         instance = get_object_or_404(Factory, pk=pk)
