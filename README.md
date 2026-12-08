@@ -31,6 +31,24 @@ uv run python manage.py makemigrations
 uv run python manage.py migrate
 ```
 
+#### 專案架構
+```text
+CarbonTrade-backend/
+├── config/                  # Django 專案全域設定與入口
+├── core/                    # 主要後端應用程式（資料模型與所有 API）
+│   ├── common/              # 共用邏輯（基礎 Controller、分頁工具）
+│   ├── migrations/          # Django ORM 資料庫遷移檔
+│   └── routers/             # 依業務領域切分的 API 模組
+│       ├── facility/        # 廠房與員工管理
+│       ├── monitoring/      # 感測器、感測數據與日誌
+│       ├── incident/        # 異常事件與處理紀錄
+│       └── trading/         # 交易所與碳交易紀錄
+├── src/carbontrade_backend/ # uv 初始化預設留存的套件殼層（目前僅有 hello main）
+├── manage.py                # Django CLI 入口
+├── pyproject.toml / uv.lock # uv 依賴設定與鎖定檔
+└── .env / .env.example      # 環境變數（如 DATABASE_URL）
+```
+
 ---
 
 自己建構環境
