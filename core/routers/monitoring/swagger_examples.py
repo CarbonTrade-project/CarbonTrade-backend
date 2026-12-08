@@ -4,11 +4,11 @@ SENSOR_EXAMPLES = [
     OpenApiExample(
         "Sensor Example",
         value={
-            "sensor_index": "S001",
-            "brand_model": "Siemens-CO2-X1",
-            "data_range": "0-10000 ppm",
-            "remark": "安裝於一號排氣口",
-            "factory": "F001",
+            "sensor_index": "S000000001",
+            "brand_model": "Schneider PowerLogic PM5560",
+            "data_range": "負載 5–2583 kW；電壓 208–252 V；電流 0.02–11.04(資料中電流=負載÷電壓，實質為 kA 尺度)；PF 0.18–1.0；頻率 49.18–50.80 Hz",
+            "remark": "饋線電力品質電錶－161kV 主變電站饋線",
+            "factory": "B000000001",
         },
         request_only=True,
     )
@@ -18,13 +18,12 @@ SENSOR_DATA_EXAMPLES = [
     OpenApiExample(
         "SensorData Example",
         value={
-            "data_index": "D001",
-            "timestamp": "2026-12-06T10:00:00Z",
-            "data_type": "CO2",
-            "value": "415.2500",
-            "sensor": "S001",
+            "data_index": "D000000001",
+            "timestamp": "2026-11-01T00:00:00Z",
+            "data_type": "Historical Electricity Load (kW)",
+            "value": "2112.8700",
+            "sensor": "S000000001",
         },
-        request_only=True,
     )
 ]
 
@@ -32,11 +31,10 @@ LOG_EXAMPLES = [
     OpenApiExample(
         "Log Example",
         value={
-            "log_index": "L001",
-            "timestamp": "2026-12-06T10:05:00Z",
-            "content": "偵測到排氣口數值異常飆升",
-            "sensor": "S001",
+            "log_index": "L000000001",
+            "timestamp": "2026-11-01T02:00:00Z",
+            "content": "Historical Electricity Load (kW):2103.81,Voltage Level (V):222.13,Current Level (A):9.471,Power Factor:0.954",
+            "sensor": "S000000001",
         },
-        request_only=True,
     )
 ]
