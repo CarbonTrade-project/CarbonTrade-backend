@@ -5,12 +5,15 @@ from core.models import Log, Sensor, SensorData
 
 from .swagger_examples import LOG_EXAMPLES, SENSOR_DATA_EXAMPLES, SENSOR_EXAMPLES
 
-
+# 掛載swagger的範例
 @extend_schema_serializer(examples=SENSOR_EXAMPLES)
+# ModelSerializer自動去讀取 models.py 裡 Sensor 模型的欄位定義，自動生成對應的資料驗證規則與轉換邏輯
 class SensorSerializer(serializers.ModelSerializer):
+    # 具有序列化與反序列化的能力
     class Meta:
         model = Sensor
-        fields = "__all__"
+        # 可設定能改的欄位["id", "name", "status"]
+        fields = "__all__" # 告訴 DRF 要將 Sensor 資料表裡的所有欄位都包含進來，全部欄位都開放轉換
 
 
 @extend_schema_serializer(examples=SENSOR_DATA_EXAMPLES)

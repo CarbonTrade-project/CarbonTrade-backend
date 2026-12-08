@@ -2,7 +2,7 @@ from django.db import models
 
 # 廠房
 class Factory(models.Model):
-    factory_index = models.CharField(max_length=10, unique=True, verbose_name='工廠編號')
+    factory_index = models.CharField(max_length=10, unique=True, verbose_name='工廠編號', primary_key=True)
     name = models.CharField(max_length=50, verbose_name='工廠名稱')
     address = models.CharField(max_length=255, verbose_name='地址')
     purpose = models.CharField(max_length=100, verbose_name='用途')
@@ -17,7 +17,7 @@ class Factory(models.Model):
 
 # 感測器
 class Sensor(models.Model):
-    sensor_index = models.CharField(max_length=10, unique=True, verbose_name='感測器編號')
+    sensor_index = models.CharField(max_length=10, unique=True, verbose_name='感測器編號', primary_key=True)
     brand_model = models.CharField(max_length=50, verbose_name='廠牌型號')
     data_range = models.TextField(blank=True, verbose_name='資料範圍')
     remark = models.TextField(blank=True, verbose_name='備註')
@@ -40,7 +40,7 @@ class Sensor(models.Model):
 
 # 員工
 class Employee(models.Model):
-    employee_index = models.CharField(max_length=10, unique=True, verbose_name='員工編號')
+    employee_index = models.CharField(max_length=10, unique=True, verbose_name='員工編號', primary_key=True)
     name = models.CharField(max_length=100, verbose_name='姓名')
     title = models.CharField(max_length=20, verbose_name='職稱')
     phone = models.CharField(max_length=10, verbose_name='電話')
@@ -63,7 +63,7 @@ class Employee(models.Model):
 
 # 感測器資料
 class SensorData(models.Model):
-    data_index = models.CharField(max_length=10, unique=True, verbose_name='資料編號')
+    data_index = models.CharField(max_length=10, unique=True, verbose_name='資料編號', primary_key=True)
     timestamp = models.DateTimeField(verbose_name='時間戳')
     data_type = models.CharField(max_length=100, verbose_name='資料型態')
     value = models.DecimalField(max_digits=14, decimal_places=4, verbose_name='數值')
@@ -86,7 +86,7 @@ class SensorData(models.Model):
 
 # 日誌
 class Log(models.Model):
-    log_index = models.CharField(max_length=10, unique=True, verbose_name='日誌編號')
+    log_index = models.CharField(max_length=10, unique=True, verbose_name='日誌編號', primary_key=True)
     timestamp = models.DateTimeField(verbose_name='時間戳')
     content = models.TextField(verbose_name='日誌內容')
     
@@ -108,7 +108,7 @@ class Log(models.Model):
 
 # 異常
 class Error(models.Model):
-    error_index = models.CharField(max_length=10, unique=True, verbose_name='異常編號')
+    error_index = models.CharField(max_length=10, unique=True, verbose_name='異常編號', primary_key=True)
     error_type = models.CharField(max_length=50, verbose_name='異常類型')
     description = models.TextField(verbose_name='異常描述')
     event = models.TextField(verbose_name='事件')
@@ -178,7 +178,7 @@ class Handling(models.Model):
 
 # 9. 交易所 (4筆)
 class Exchange(models.Model):
-    name = models.CharField(max_length=100, unique=True, verbose_name='交易所名稱')
+    name = models.CharField(max_length=100, unique=True, verbose_name='交易所名稱', primary_key=True)
     country = models.CharField(max_length=50, verbose_name='交易所國家')
     currency = models.CharField(max_length=10, verbose_name='貨幣單位')
     
@@ -191,7 +191,7 @@ class Exchange(models.Model):
 
 # 10. 碳交易紀錄 (96筆)
 class CarbonTradingRecord(models.Model):
-    record_index = models.CharField(max_length=10, unique=True, verbose_name='交易紀錄表編號')
+    record_index = models.CharField(max_length=10, unique=True, verbose_name='交易紀錄表編號', primary_key=True)
     traded_at = models.DateTimeField(verbose_name='交易時間')
     amount = models.IntegerField(verbose_name='交易數量')
     unit_price = models.DecimalField(max_digits=12, decimal_places=2, verbose_name='交易單價')
