@@ -14,7 +14,7 @@ urlpatterns = [
     #     name="carbon-trading-record-list",
     # ),
     # path(
-    #     "carbon_trading_records/<int:pk>/",
+    #     "carbon_trading_records/<str:pk>/",
     #     CarbonTradingRecordDetailAPIView.as_view(),
     #     name="carbon-trading-record-detail",
     # ),

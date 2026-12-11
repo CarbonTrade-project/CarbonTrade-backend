@@ -9,7 +9,7 @@ from .views import (
 
 urlpatterns = [
     # path("errors/", ErrorListAPIView.as_view(), name="error-list"),
-    # path("errors/<int:pk>/", ErrorDetailAPIView.as_view(), name="error-detail"),
+    # path("errors/<str:pk>/", ErrorDetailAPIView.as_view(), name="error-detail"),
     # path("detection/", DetectionListAPIView.as_view(), name="detection-list"),
     # path("handling/", HandlingListAPIView.as_view(), name="handling-list"),
 ]
