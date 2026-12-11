@@ -7,15 +7,15 @@ from .views import (
 )
 
 urlpatterns = [
-    # path("exchanges/", ExchangeListAPIView.as_view(), name="exchange-list"),
-    # path(
-    #     "carbon_trading_records/",
-    #     CarbonTradingRecordListAPIView.as_view(),
-    #     name="carbon-trading-record-list",
-    # ),
-    # path(
-    #     "carbon_trading_records/<str:pk>/",
-    #     CarbonTradingRecordDetailAPIView.as_view(),
-    #     name="carbon-trading-record-detail",
-    # ),
+    path("exchanges/", ExchangeListAPIView.as_view(), name="exchange-list"),
+    path(
+        "carbon_trading_records/",
+        CarbonTradingRecordListAPIView.as_view(),
+        name="carbon-trading-record-list",
+    ),
+    path(
+        "carbon_trading_records/<str:pk>/",
+        CarbonTradingRecordDetailAPIView.as_view(),
+        name="carbon-trading-record-detail",
+    ),
 ]
