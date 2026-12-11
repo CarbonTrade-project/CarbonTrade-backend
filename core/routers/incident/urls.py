@@ -8,8 +8,8 @@ from .views import (
 )
 
 urlpatterns = [
-    # path("errors/", ErrorListAPIView.as_view(), name="error-list"),
-    # path("errors/<str:pk>/", ErrorDetailAPIView.as_view(), name="error-detail"),
-    # path("detection/", DetectionListAPIView.as_view(), name="detection-list"),
-    # path("handling/", HandlingListAPIView.as_view(), name="handling-list"),
+    path("errors/", ErrorListAPIView.as_view(), name="error-list"),
+    path("errors/<str:pk>/", ErrorDetailAPIView.as_view(), name="error-detail"),
+    path("detection/", DetectionListAPIView.as_view(), name="detection-list"),
+    path("handling/", HandlingListAPIView.as_view(), name="handling-list"),
 ]
