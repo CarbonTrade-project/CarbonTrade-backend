@@ -32,7 +32,7 @@ class SensorListAPIView(APIView):
         queryset = paginate_queryset(queryset, request.query_params)
         # 支援資料庫物件與網路傳輸格式間轉換，many=True 告訴序列化器傳入的是多筆資料清單而非單一物件, 所以回傳會是陣列
         serializer = SensorSerializer(queryset, many=True)
-        return Response(serializer.data)
+        return Response({"items": serializer.data})
 
     # 新增一筆資料
     @extend_schema(request=SensorSerializer, responses=SensorSerializer)
@@ -84,7 +84,7 @@ class SensorDataListAPIView(APIView):
             SensorData.objects.all(), request.query_params
         )
         queryset = paginate_queryset(queryset, request.query_params)
-        return Response(SensorDataSerializer(queryset, many=True).data)
+        return Response({"items": SensorDataSerializer(queryset, many=True).data})
 
 
 class LogListAPIView(APIView):
@@ -97,4 +97,4 @@ class LogListAPIView(APIView):
     ):
         queryset = controller.filter_queryset(Log.objects.all(), request.query_params)
         queryset = paginate_queryset(queryset, request.query_params)
-        return Response(LogSerializer(queryset, many=True).data)
+        return Response({"items": LogSerializer(queryset, many=True).data})

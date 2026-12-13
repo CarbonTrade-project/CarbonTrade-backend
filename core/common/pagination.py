@@ -8,10 +8,12 @@ PAGINATION_PARAMS = [
 
 # 統一資料分頁邏輯
 def paginate_queryset(queryset, query_params):
-    try:
-        page = max(int(query_params.get("page", 1)), 1)
-        limit = min(max(int(query_params.get("limit", 50)), 1), 200) # 最高只能撈200筆
-    except ValueError:
-        page, limit = 1, 50
-    start = (page - 1) * limit
-    return queryset[start : start + limit]
+    if query_params and ("page" in query_params or "limit" in query_params):
+        try:
+            page = max(int(query_params.get("page", 1)), 1)
+            limit = min(max(int(query_params.get("limit", 200)), 1), 1000)
+        except ValueError:
+            page, limit = 1, 200
+        start = (page - 1) * limit
+        return queryset[start : start + limit]
+    return queryset

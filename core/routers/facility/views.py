@@ -37,7 +37,7 @@ class FactoryListAPIView(APIView):
         queryset = paginate_queryset(queryset, request.query_params)
         # 支援資料庫物件與網路傳輸格式間轉換，many=True 告訴序列化器傳入的是多筆資料清單而非單一物件, 所以回傳會是陣列
         serializer = FactorySerializer(queryset, many=True)
-        return Response(serializer.data)
+        return Response({"items": serializer.data})
 
     # 新增一筆資料
     @extend_schema(request=FactorySerializer, responses=FactorySerializer)
@@ -57,7 +57,7 @@ class FactoryDetailAPIView(APIView):
     def get(self, request, pk):
         instance = get_object_or_404(Factory, pk=pk)
         serializer = FactorySerializer(instance)
-        return Response(serializer.data)
+        return Response({"items": serializer.data})
 
     # 單筆全部更改
     @extend_schema(request=FactorySerializer, responses=FactorySerializer)
@@ -100,7 +100,7 @@ class EmployeeListAPIView(APIView):
             Employee.objects.all(), request.query_params
         )
         queryset = paginate_queryset(queryset, request.query_params)
-        return Response(EmployeeSerializer(queryset, many=True).data)
+        return Response({"items": EmployeeSerializer(queryset, many=True).data})
 
     @extend_schema(request=EmployeeSerializer, responses=EmployeeSerializer)
     def post(self, request):
@@ -114,7 +114,7 @@ class EmployeeDetailAPIView(APIView):
     @extend_schema(responses=EmployeeSerializer)
     def get(self, request, pk):
         instance = get_object_or_404(Employee, pk=pk)
-        return Response(EmployeeSerializer(instance).data)
+        return Response({"items": EmployeeSerializer(instance).data})
 
     @extend_schema(request=EmployeeSerializer, responses=EmployeeSerializer)
     def put(self, request, pk):

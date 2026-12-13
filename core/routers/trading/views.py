@@ -28,7 +28,7 @@ class ExchangeListAPIView(APIView):
             Exchange.objects.all(), request.query_params
         )
         queryset = paginate_queryset(queryset, request.query_params)
-        return Response(ExchangeSerializer(queryset, many=True).data)
+        return Response({"items": ExchangeSerializer(queryset, many=True).data})
 
     @extend_schema(request=ExchangeSerializer, responses=ExchangeSerializer)
     def post(self, request):
@@ -53,7 +53,7 @@ class CarbonTradingRecordListAPIView(APIView):
             CarbonTradingRecord.objects.all(), request.query_params
         )
         queryset = paginate_queryset(queryset, request.query_params)
-        return Response(CarbonTradingRecordSerializer(queryset, many=True).data)
+        return Response({"items": CarbonTradingRecordSerializer(queryset, many=True).data})
 
     @extend_schema(
         request=CarbonTradingRecordSerializer,
