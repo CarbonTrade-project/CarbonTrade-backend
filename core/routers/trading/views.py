@@ -37,6 +37,11 @@ class ExchangeListAPIView(APIView):
         serializer.save()
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
+class ExchangeDetailAPIView(APIView):
+    @extend_schema(responses=ExchangeSerializer)
+    def get(self, request, pk):
+        instance = get_object_or_404(Exchange, pk=pk)
+        return Response(ExchangeSerializer(instance).data)
 
 class CarbonTradingRecordListAPIView(APIView):
     @extend_schema(

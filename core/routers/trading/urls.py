@@ -4,6 +4,7 @@ from .views import (
     CarbonTradingRecordDetailAPIView,
     CarbonTradingRecordListAPIView,
     ExchangeListAPIView,
+    ExchangeDetailAPIView,
 )
 
 urlpatterns = [
@@ -13,6 +14,7 @@ urlpatterns = [
         CarbonTradingRecordListAPIView.as_view(),
         name="carbon-trading-record-list",
     ),
+    path("exchanges/<str:pk>", ExchangeDetailAPIView.as_view(), name="exchange-detail"),
     path(
         "carbon_trading_records/<str:pk>/",
         CarbonTradingRecordDetailAPIView.as_view(),
