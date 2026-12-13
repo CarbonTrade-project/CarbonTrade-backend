@@ -18,7 +18,6 @@ class FactorySerializer(serializers.ModelSerializer):
 
     def get_latest_sale(self, obj):
         # 取得該工廠最新一筆碳交易紀錄
-        # 注意：如果你的 CarbonTradingRecord 外鍵有設定 related_name="trading_records"，請將下方的 carbontradingrecord_set 換成 trading_records
         latest = CarbonTradingRecord.objects.filter(factory=obj).order_by("-traded_at").first()
         if not latest:
             return None
@@ -27,6 +26,34 @@ class FactorySerializer(serializers.ModelSerializer):
             "quantity_sold": float(latest.amount),
         }
 
+
+class FactorySaleSerializer(serializers.ModelSerializer):
+    sale_id = serializers.CharField(source="record_index")
+    factory_id = serializers.CharField(source="factory.factory_index")
+    transaction_time = serializers.DateTimeField(source="traded_at", format="%Y-%m-%d %H:%M")
+    quantity_sold = serializers.FloatField(source="amount")
+    unit_price = serializers.FloatField()
+    currency = serializers.CharField(source="exchange.currency")
+    payment_status = serializers.SerializerMethodField()
+    exchange_id = serializers.CharField(source="exchange.name")
+    exchange_name = serializers.CharField(source="exchange.name")
+
+    class Meta:
+        model = CarbonTradingRecord
+        fields = [
+            "sale_id",
+            "factory_id",
+            "transaction_time",
+            "quantity_sold",
+            "unit_price",
+            "currency",
+            "payment_status",
+            "exchange_id",
+            "exchange_name",
+        ]
+
+    def get_payment_status(self, obj):
+        return "received" if obj.is_paid else "pending"
 
 @extend_schema_serializer(examples=EMPLOYEE_EXAMPLES)
 class EmployeeSerializer(serializers.ModelSerializer):
