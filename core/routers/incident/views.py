@@ -25,7 +25,7 @@ class ErrorListAPIView(APIView):
             Error.objects.all(), request.query_params
         )
         queryset = paginate_queryset(queryset, request.query_params)
-        return Response(ErrorSerializer(queryset, many=True).data)
+        return Response({"items": ErrorSerializer(queryset, many=True).data})
 
     @extend_schema(request=ErrorSerializer, responses=ErrorSerializer)
     def post(self, request):
@@ -64,7 +64,7 @@ class DetectionListAPIView(APIView):
             Detection.objects.all(), request.query_params
         )
         queryset = paginate_queryset(queryset, request.query_params)
-        return Response(DetectionSerializer(queryset, many=True).data)
+        return Response({"items": DetectionSerializer(queryset, many=True).data})
 
     @extend_schema(request=DetectionSerializer, responses=DetectionSerializer)
     def post(self, request):
@@ -88,7 +88,7 @@ class HandlingListAPIView(APIView):
             Handling.objects.all(), request.query_params
         )
         queryset = paginate_queryset(queryset, request.query_params)
-        return Response(HandlingSerializer(queryset, many=True).data)
+        return Response({"items": HandlingSerializer(queryset, many=True).data})
 
     @extend_schema(request=HandlingSerializer, responses=HandlingSerializer)
     def post(self, request):
