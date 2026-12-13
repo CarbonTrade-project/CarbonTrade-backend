@@ -2,15 +2,16 @@ from dependency_injector.wiring import Provide, inject
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.common.controllers import BaseTableController
 from core.common.pagination import PAGINATION_PARAMS, paginate_queryset
 from core.containers import Container
-from core.models import Employee, Factory
+from core.models import Employee, Factory, CarbonTradingRecord
 
-from .serializers import EmployeeSerializer, FactorySerializer
+from .serializers import EmployeeSerializer, FactorySerializer, FactorySaleSerializer
 
 
 class FactoryListAPIView(APIView):
@@ -57,7 +58,7 @@ class FactoryDetailAPIView(APIView):
     def get(self, request, pk):
         instance = get_object_or_404(Factory, pk=pk)
         serializer = FactorySerializer(instance)
-        return Response({"items": serializer.data})
+        return Response(serializer.data)
 
     # 單筆全部更改
     @extend_schema(request=FactorySerializer, responses=FactorySerializer)
@@ -85,6 +86,19 @@ class FactoryDetailAPIView(APIView):
         instance.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+class FactorySaleListAPIView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request, factory_id):
+        factory = get_object_or_404(Factory, pk=factory_id)
+        # select_related('exchange') 可避免 N+1 查詢；依契約建議由新到舊排序
+        sales = (
+            CarbonTradingRecord.objects.filter(factory=factory)
+            .select_related("exchange")
+            .order_by("-traded_at")
+        )
+        serializer = FactorySaleSerializer(sales, many=True)
+        return Response({"items": serializer.data})
 
 class EmployeeListAPIView(APIView):
     @extend_schema(
