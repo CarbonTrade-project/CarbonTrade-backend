@@ -6,11 +6,12 @@ from core.models import CarbonTradingRecord, Exchange
 from .swagger_examples import CARBON_TRADING_RECORD_EXAMPLES, EXCHANGE_EXAMPLES
 
 
-@extend_schema_serializer(examples=EXCHANGE_EXAMPLES)
 class ExchangeSerializer(serializers.ModelSerializer):
+    exchange_id = serializers.CharField(source="name")
+
     class Meta:
         model = Exchange
-        fields = "__all__"
+        fields = ["exchange_id", "name", "country", "currency"]
 
 
 @extend_schema_serializer(examples=CARBON_TRADING_RECORD_EXAMPLES)
