@@ -13,7 +13,5 @@ urlpatterns = [
     path("factories/<str:pk>", FactoryDetailAPIView.as_view(), name="factory-detail"),
     path("factories/<str:factory_id>/sales", FactorySaleListAPIView.as_view(), name="factory-sales"),
     path("employees/", EmployeeListAPIView.as_view(), name="employee-list"),
-    path(
-        "employees/<str:pk>/", EmployeeDetailAPIView.as_view(), name="employee-detail"
-    ),
+    path("employees/<str:pk>/", EmployeeDetailAPIView.as_view(), name="employee-detail"),
 ]
