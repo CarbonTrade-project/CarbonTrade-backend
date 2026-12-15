@@ -1,4 +1,5 @@
 from django.db import models
+from django.contrib.auth.models import AbstractUser
 
 # 廠房
 class Factory(models.Model):
@@ -220,3 +221,24 @@ class CarbonTradingRecord(models.Model):
     
     def __str__(self):
         return f'{self.record_index} ({self.factory_id} - {self.amount}噸)'
+    
+
+class User(AbstractUser):
+    ROLE_CHOICES = [
+        ("owner", "Factory Owner"),
+        ("employee", "Employee"),
+    ]
+
+    display_name = models.CharField(max_length=100, blank=True, default="", verbose_name="顯示名稱")
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default="employee", verbose_name="角色")
+    owned_factories = models.ManyToManyField(
+        "Factory", blank=True, related_name="owners", verbose_name="擁有的工廠"
+    )
+    assigned_factories = models.ManyToManyField(
+        "Factory", blank=True, related_name="assigned_users", verbose_name="指派的工廠"
+    )
+    job_title = models.CharField(max_length=100, blank=True, default="", verbose_name="職稱")
+    telephone = models.CharField(max_length=30, blank=True, default="", verbose_name="電話")
+
+    class Meta:
+        db_table = "users"
