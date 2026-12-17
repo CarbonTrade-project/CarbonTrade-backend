@@ -8,9 +8,14 @@ from rest_framework.views import APIView
 from core.common.controllers import BaseTableController
 from core.common.pagination import PAGINATION_PARAMS, paginate_queryset
 from core.containers import Container
-from core.models import Log, Sensor, SensorData
+from core.models import Factory, Log, Sensor, SensorData
 
-from .serializers import LogSerializer, SensorDataSerializer, SensorSerializer
+from .serializers import (
+    FactorySensorSerializer,
+    LogSerializer,
+    SensorDataSerializer,
+    SensorSerializer,
+)
 
 
 class SensorListAPIView(APIView):
@@ -25,8 +30,8 @@ class SensorListAPIView(APIView):
     ):
         # 通用資料表邏輯控制器：處理動態查詢參數過濾
         queryset = controller.filter_queryset(
-            Sensor.objects.all(), # 取得Sensor所有資料, 尚未真正連線資料庫, 只是在定義查詢範圍
-            request.query_params  # 取得url後面?後的參數, 解析為QueryDict
+            Sensor.objects.all(),  # 取得Sensor所有資料, 尚未真正連線資料庫, 只是在定義查詢範圍
+            request.query_params,  # 取得url後面?後的參數, 解析為QueryDict
         )
         # 復原分頁與每頁資料筆數
         queryset = paginate_queryset(queryset, request.query_params)
@@ -45,6 +50,7 @@ class SensorListAPIView(APIView):
         serializer.save()
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
+
 # 針對特定感測器做查詢(GET)、修改/更新(PUT)與刪除(DELETE)
 class SensorDetailAPIView(APIView):
     # 單筆查詢，單一資料庫物件，回傳的是json, pk是primary key
@@ -52,7 +58,7 @@ class SensorDetailAPIView(APIView):
     def get(self, request, pk):
         instance = get_object_or_404(Sensor, pk=pk)
         return Response(SensorSerializer(instance).data)
-    
+
     # 單筆全部更改
     @extend_schema(request=SensorSerializer, responses=SensorSerializer)
     def put(self, request, pk):
@@ -62,7 +68,7 @@ class SensorDetailAPIView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
-    
+
     # 單筆刪除
     @extend_schema(responses={204: None})
     def delete(self, request, pk):
@@ -98,3 +104,27 @@ class LogListAPIView(APIView):
         queryset = controller.filter_queryset(Log.objects.all(), request.query_params)
         queryset = paginate_queryset(queryset, request.query_params)
         return Response({"items": LogSerializer(queryset, many=True).data})
+
+
+# ===== 廠區頁面：某間工廠底下的感測器 =====
+
+
+class FactorySensorListAPIView(APIView):
+    """GET /api/v1/factories/<factory_id>/sensors：列出這間工廠的全部感測器"""
+
+    @extend_schema(responses=FactorySensorSerializer(many=True))
+    def get(self, request, factory_id):
+        # 工廠不存在 → 404；前端收到 404 會顯示成空清單
+        factory = get_object_or_404(Factory, pk=factory_id)
+        sensors = Sensor.objects.filter(factory=factory).order_by("sensor_index")
+        return Response({"items": FactorySensorSerializer(sensors, many=True).data})
+
+
+class FactorySensorDetailAPIView(APIView):
+    """GET /api/v1/factories/<factory_id>/sensors/<sensor_id>：查詢單一感測器"""
+
+    @extend_schema(responses=FactorySensorSerializer)
+    def get(self, request, factory_id, sensor_id):
+        # 同時比對兩個條件：感測器不存在、或不屬於這間工廠，都回傳 404
+        sensor = get_object_or_404(Sensor, pk=sensor_id, factory_id=factory_id)
+        return Response(FactorySensorSerializer(sensor).data)
