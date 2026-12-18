@@ -13,6 +13,8 @@ from core.models import Employee, Factory, CarbonTradingRecord
 
 from .serializers import EmployeeSerializer, FactorySerializer, FactorySaleSerializer
 
+from django.db import connection, reset_queries
+import time
 
 class FactoryListAPIView(APIView):
     # 定義操控哪些參數
@@ -32,12 +34,21 @@ class FactoryListAPIView(APIView):
         request,
         controller: BaseTableController = Provide[Container.base_controller],
     ):
+        reset_queries()
+        start = time.time()
+        base_qs = Factory.objects.all().prefetch_related("trading_records")
         # 通用資料表邏輯控制器：處理動態查詢參數過濾
-        queryset = controller.filter_queryset(Factory.objects.all(), request.query_params)
+        queryset = controller.filter_queryset(base_qs, request.query_params)
         # 復原分頁與每頁資料筆數
         queryset = paginate_queryset(queryset, request.query_params)
         # 支援資料庫物件與網路傳輸格式間轉換，many=True 告訴序列化器傳入的是多筆資料清單而非單一物件, 所以回傳會是陣列
         serializer = FactorySerializer(queryset, many=True)
+        # 測試為何查詢這麼慢
+        # data = serializer.data
+        # print(f"=== factories 查詢耗時: {time.time() - start:.3f}s | SQL 總次數: {len(connection.queries)} ===")
+        # for i, q in enumerate(connection.queries, 1):
+        #     print(f"  [{i}] ({q['time']}s) {q['sql'][:120]}")
+        # return Response({"items": data})
         return Response({"items": serializer.data})
 
     # 新增一筆資料
