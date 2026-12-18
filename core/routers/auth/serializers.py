@@ -1,3 +1,4 @@
+from django.db import transaction
 from rest_framework import serializers
 from core.models import User, Factory
 
@@ -45,6 +46,7 @@ class RegisterSerializer(serializers.Serializer):
             raise serializers.ValidationError("此帳號名稱已被註冊。")
         return value
 
+    @transaction.atomic
     def create(self, validated_data):
         single_owned_id = validated_data.pop("owned_factory_id", "").strip()
         owned_ids = list(validated_data.pop("owned_factory_ids", []))
@@ -54,14 +56,37 @@ class RegisterSerializer(serializers.Serializer):
         if single_owned_id and single_owned_id not in owned_ids:
             owned_ids.append(single_owned_id)
 
+        # 檢查指定的工廠是否存在，以及是否已經有負責人
+        factories_to_own = []
+        if owned_ids:
+            # 加上 select_for_update() 鎖定資料列，防止兩人同時註冊同一廠區
+            factories_to_own = list(
+                Factory.objects.select_for_update().filter(pk__in=owned_ids)
+            )
+            found_ids = {f.pk for f in factories_to_own}
+            missing_ids = [fid for fid in owned_ids if fid not in found_ids]
+            if missing_ids:
+                raise serializers.ValidationError(
+                    {"owned_factory_id": f"找不到指定的工廠編號：{missing_ids}"}
+                )
+
+            # 檢查是否有工廠已經有負責人
+            already_owned = [
+                f.pk for f in factories_to_own if f.owners.exists()
+            ]
+            if already_owned:
+                raise serializers.ValidationError(
+                    {"owned_factory_id": f"工廠 {already_owned} 已經有負責人，無法重複綁定。"}
+                )
+        
         user = User(**validated_data)
         if not user.display_name:
             user.display_name = user.username
         user.set_password(password)
         user.save()
 
-        if owned_ids:
-            user.owned_factories.set(Factory.objects.filter(factory_index__in=owned_ids))
+        if factories_to_own:
+            user.owned_factories.add(*factories_to_own)
         if assigned_ids:
             user.assigned_factories.set(Factory.objects.filter(factory_index__in=assigned_ids))
         return user
