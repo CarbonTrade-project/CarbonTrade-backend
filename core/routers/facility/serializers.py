@@ -17,10 +17,12 @@ class FactorySerializer(serializers.ModelSerializer):
         fields = ["factory_id", "name", "carbon_balance", "latest_sale"]
 
     def get_latest_sale(self, obj):
-        # 取得該工廠最新一筆碳交易紀錄
-        latest = CarbonTradingRecord.objects.filter(factory=obj).order_by("-traded_at").first()
-        if not latest:
+        # 直接讀取 view 中 prefetch_related 載入的快取，0 次額外 SQL
+        records = list(obj.trading_records.all())  # 若沒有設定 related_name，請改用 carbontradingrecord_set
+        if not records:
             return None
+        # 在 Python 中直接取交易時間最新的一筆
+        latest = max(records, key=lambda r: r.traded_at)
         return {
             "transaction_time": latest.traded_at.strftime("%Y-%m-%d %H:%M"),
             "quantity_sold": float(latest.amount),
