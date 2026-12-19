@@ -115,7 +115,7 @@ class FactorySaleListAPIView(APIView):
         # select_related('exchange') 可避免 N+1 查詢；依契約建議由新到舊排序
         sales = (
             CarbonTradingRecord.objects.filter(factory=factory)
-            .select_related("exchange")
+            .select_related("exchange", "factory")
             .order_by("-traded_at")
         )
         serializer = FactorySaleSerializer(sales, many=True)
