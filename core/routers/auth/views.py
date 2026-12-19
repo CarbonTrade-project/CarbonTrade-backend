@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .serializers import RegisterSerializer, UserSerializer
-
+from rest_framework.permissions import AllowAny
 
 def _set_auth_cookie(response: Response, user) -> Response:
     refresh = RefreshToken.for_user(user)

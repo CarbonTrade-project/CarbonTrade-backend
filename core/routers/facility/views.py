@@ -12,11 +12,17 @@ from core.containers import Container
 from core.models import Employee, Factory, CarbonTradingRecord
 
 from .serializers import EmployeeSerializer, FactorySerializer, FactorySaleSerializer
+from rest_framework.permissions import AllowAny, IsAuthenticated
 
 from django.db import connection, reset_queries
 import time
 
 class FactoryListAPIView(APIView):
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [AllowAny()]
+        return [IsAuthenticated()]
+    
     # 定義操控哪些參數
     @extend_schema(
         parameters=PAGINATION_PARAMS
@@ -64,6 +70,10 @@ class FactoryListAPIView(APIView):
 
 # 針對特定廠房做查詢(GET)、全部更改(PUT)、部分更改(patch)與刪除(DELETE)
 class FactoryDetailAPIView(APIView):
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [AllowAny()]
+        return [IsAuthenticated()]
     # 單筆查詢
     @extend_schema(responses=FactorySerializer)
     def get(self, request, pk):
