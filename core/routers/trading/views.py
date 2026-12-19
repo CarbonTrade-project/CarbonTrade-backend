@@ -12,6 +12,7 @@ from core.models import CarbonTradingRecord, Exchange
 
 from .controllers import CarbonTradeController
 from .serializers import CarbonTradingRecordSerializer, ExchangeSerializer
+from rest_framework.permissions import AllowAny, IsAuthenticated
 
 
 class ExchangeListAPIView(APIView):
@@ -38,6 +39,11 @@ class ExchangeListAPIView(APIView):
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 class ExchangeDetailAPIView(APIView):
+    def get_permissions(self):
+            if self.request.method == "GET":
+                return [AllowAny()]
+            return [IsAuthenticated()]
+    
     @extend_schema(responses=ExchangeSerializer)
     def get(self, request, pk):
         instance = get_object_or_404(Exchange, pk=pk)
