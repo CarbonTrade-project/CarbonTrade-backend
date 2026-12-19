@@ -60,3 +60,20 @@ class EmployeeSerializer(serializers.ModelSerializer):
     class Meta:
         model = Employee
         fields = "__all__"
+
+
+# 廠區頁面用：欄位名稱依前端 docs/api-contract.md 的 EmployeeRecordDto
+class FactoryEmployeeSerializer(serializers.ModelSerializer):
+    employee_id = serializers.CharField(source="employee_index", max_length=10)
+    factory_id = serializers.CharField(read_only=True)
+    job_title = serializers.CharField(source="title", max_length=20)
+    telephone = serializers.CharField(source="phone", max_length=10)
+    # 資料庫沒有這個欄位（組員決定先不新增），一律回傳 true
+    is_company_employee = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Employee
+        fields = ["employee_id", "factory_id", "name", "job_title", "telephone", "is_company_employee"]
+
+    def get_is_company_employee(self, obj) -> bool:
+        return True

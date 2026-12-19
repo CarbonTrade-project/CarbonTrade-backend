@@ -4,6 +4,7 @@ from .views import (
     EmployeeDetailAPIView,
     EmployeeListAPIView,
     FactoryDetailAPIView,
+    FactoryEmployeeListAPIView,
     FactoryListAPIView,
     FactorySaleListAPIView,
 )
@@ -12,6 +13,7 @@ urlpatterns = [
     path("factories", FactoryListAPIView.as_view(), name="factory-list"),
     path("factories/<str:pk>", FactoryDetailAPIView.as_view(), name="factory-detail"),
     path("factories/<str:factory_id>/sales", FactorySaleListAPIView.as_view(), name="factory-sales"),
+    path("factories/<str:factory_id>/employees", FactoryEmployeeListAPIView.as_view(), name="factory-employee-list"),
     path("employees/", EmployeeListAPIView.as_view(), name="employee-list"),
     path("employees/<str:pk>/", EmployeeDetailAPIView.as_view(), name="employee-detail"),
 ]

@@ -11,7 +11,12 @@ from core.common.pagination import PAGINATION_PARAMS, paginate_queryset
 from core.containers import Container
 from core.models import Employee, Factory, CarbonTradingRecord
 
-from .serializers import EmployeeSerializer, FactorySerializer, FactorySaleSerializer
+from .serializers import (
+    EmployeeSerializer,
+    FactoryEmployeeSerializer,
+    FactorySaleSerializer,
+    FactorySerializer,
+)
 
 
 class FactoryListAPIView(APIView):
@@ -142,3 +147,17 @@ class EmployeeDetailAPIView(APIView):
     def delete(self, request, pk):
         get_object_or_404(Employee, pk=pk).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+
+# ===== 廠區頁面：某間工廠底下的員工 =====
+
+class FactoryEmployeeListAPIView(APIView):
+    """GET /api/v1/factories/<factory_id>/employees：列出這間工廠的全部員工"""
+
+    @extend_schema(responses=FactoryEmployeeSerializer(many=True))
+    def get(self, request, factory_id):
+        # 工廠不存在 → 404；前端收到 404 會顯示成空清單
+        factory = get_object_or_404(Factory, pk=factory_id)
+        employees = Employee.objects.filter(factory=factory).order_by("employee_index")
+        return Response({"items": FactoryEmployeeSerializer(employees, many=True).data})
