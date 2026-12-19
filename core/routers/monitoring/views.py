@@ -2,10 +2,12 @@ from dependency_injector.wiring import Provide, inject
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.common.controllers import BaseTableController
+from core.common.permissions import IsFactoryOwnerOrReadOnly
 from core.common.pagination import PAGINATION_PARAMS, paginate_queryset
 from core.containers import Container
 from core.models import Factory, Log, Sensor, SensorData
@@ -110,7 +112,14 @@ class LogListAPIView(APIView):
 
 
 class FactorySensorListAPIView(APIView):
-    """GET /api/v1/factories/<factory_id>/sensors：列出這間工廠的全部感測器"""
+    """
+    GET  /api/v1/factories/<factory_id>/sensors：列出這間工廠的全部感測器
+    POST /api/v1/factories/<factory_id>/sensors：新增感測器（只限這間工廠的負責人）
+    """
+
+    # 設定 permission_classes 會蓋掉全域預設，所以要再寫一次 IsAuthenticated
+    # IsAuthenticated：一定要登入；IsFactoryOwnerOrReadOnly：寫入時要是這間工廠的負責人
+    permission_classes = [IsAuthenticated, IsFactoryOwnerOrReadOnly]
 
     @extend_schema(responses=FactorySensorSerializer(many=True))
     def get(self, request, factory_id):
@@ -119,12 +128,44 @@ class FactorySensorListAPIView(APIView):
         sensors = Sensor.objects.filter(factory=factory).order_by("sensor_index")
         return Response({"items": FactorySensorSerializer(sensors, many=True).data})
 
+    @extend_schema(request=FactorySensorSerializer, responses={201: FactorySensorSerializer})
+    def post(self, request, factory_id):
+        factory = get_object_or_404(Factory, pk=factory_id)
+        serializer = FactorySensorSerializer(data=request.data)
+        # 驗證失敗（必填欄位空白、編號重複）→ 400
+        serializer.is_valid(raise_exception=True)
+        # 工廠由網址決定，不讓前端自己填
+        serializer.save(factory=factory)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
 
 class FactorySensorDetailAPIView(APIView):
-    """GET /api/v1/factories/<factory_id>/sensors/<sensor_id>：查詢單一感測器"""
+    """
+    GET    /api/v1/factories/<factory_id>/sensors/<sensor_id>：查詢單一感測器
+    PATCH  /api/v1/factories/<factory_id>/sensors/<sensor_id>：修改（只限負責人）
+    DELETE /api/v1/factories/<factory_id>/sensors/<sensor_id>：刪除（只限負責人）
+    """
+
+    permission_classes = [IsAuthenticated, IsFactoryOwnerOrReadOnly]
 
     @extend_schema(responses=FactorySensorSerializer)
     def get(self, request, factory_id, sensor_id):
         # 同時比對兩個條件：感測器不存在、或不屬於這間工廠，都回傳 404
         sensor = get_object_or_404(Sensor, pk=sensor_id, factory_id=factory_id)
         return Response(FactorySensorSerializer(sensor).data)
+
+    @extend_schema(request=FactorySensorSerializer, responses=FactorySensorSerializer)
+    def patch(self, request, factory_id, sensor_id):
+        sensor = get_object_or_404(Sensor, pk=sensor_id, factory_id=factory_id)
+        # partial=True：只更新有傳來的欄位，沒傳的保持原樣
+        serializer = FactorySensorSerializer(sensor, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+    @extend_schema(responses={204: None})
+    def delete(self, request, factory_id, sensor_id):
+        sensor = get_object_or_404(Sensor, pk=sensor_id, factory_id=factory_id)
+        # 注意：models 設定 on_delete=CASCADE，這個感測器的量測資料、日誌也會一起刪除
+        sensor.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

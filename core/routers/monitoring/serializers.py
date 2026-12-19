@@ -29,6 +29,18 @@ class FactorySensorSerializer(serializers.ModelSerializer):
         model = Sensor
         fields = ["sensor_id", "factory_id", "brand_model", "measurement_range", "notes"]
 
+    def validate_sensor_id(self, value):
+        # 新增時才檢查：感測器編號是主鍵，不能和現有的重複
+        # self.instance 是 None 代表「新增」；有值代表「修改」
+        if self.instance is None and Sensor.objects.filter(pk=value).exists():
+            raise serializers.ValidationError("感測器編號已存在。")
+        return value
+
+    def update(self, instance, validated_data):
+        # 修改時不允許改感測器編號（主鍵），有傳也忽略
+        validated_data.pop("sensor_index", None)
+        return super().update(instance, validated_data)
+
 
 @extend_schema_serializer(examples=SENSOR_DATA_EXAMPLES)
 class SensorDataSerializer(serializers.ModelSerializer):
