@@ -3,13 +3,17 @@ from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.common.controllers import BaseTableController
+from core.common.permissions import IsFactoryOwner, IsFactoryOwnerOrReadOnly
 from core.common.pagination import PAGINATION_PARAMS, paginate_queryset
 from core.containers import Container
-from core.models import Employee, Factory, CarbonTradingRecord
+from core.models import Employee, Factory, CarbonTradingRecord, User
+
+from core.routers.auth.serializers import UserSerializer
 
 from .serializers import (
     EmployeeSerializer,
@@ -19,7 +23,8 @@ from .serializers import (
 )
 from rest_framework.permissions import AllowAny, IsAuthenticated
 
-from django.db import connection, reset_queries
+from django.db import connection, reset_queries, transaction
+from django.db.models import Q
 import time
 
 class FactoryListAPIView(APIView):
@@ -173,8 +178,33 @@ class EmployeeDetailAPIView(APIView):
 
 # ===== 廠區頁面：某間工廠底下的員工 =====
 
+def next_employee_index():
+    """產生下一個員工編號：P + 9 位數字，例如 P000000061"""
+    numbers = [
+        int(index[1:])
+        for index in Employee.objects.filter(employee_index__startswith="P")
+        .values_list("employee_index", flat=True)
+        if index[1:].isdigit()
+    ]
+    return f"P{max(numbers, default=0) + 1:09d}"
+
+
+def find_employee_account(value):
+    """前端傳來的 employee_user_id 是帳號的 id；也接受直接傳 username"""
+    condition = Q(username=value)
+    if str(value).isdigit():
+        condition |= Q(pk=int(value))
+    return User.objects.filter(condition).first()
+
+
 class FactoryEmployeeListAPIView(APIView):
-    """GET /api/v1/factories/<factory_id>/employees：列出這間工廠的全部員工"""
+    """
+    GET  /api/v1/factories/<factory_id>/employees：列出這間工廠的全部員工
+    POST /api/v1/factories/<factory_id>/employees：新增員工（只限這間工廠的負責人）
+    """
+
+    # 設定 permission_classes 會蓋掉全域預設，所以要再寫一次 IsAuthenticated
+    permission_classes = [IsAuthenticated, IsFactoryOwnerOrReadOnly]
 
     @extend_schema(responses=FactoryEmployeeSerializer(many=True))
     def get(self, request, factory_id):
@@ -182,3 +212,113 @@ class FactoryEmployeeListAPIView(APIView):
         factory = get_object_or_404(Factory, pk=factory_id)
         employees = Employee.objects.filter(factory=factory).order_by("employee_index")
         return Response({"items": FactoryEmployeeSerializer(employees, many=True).data})
+
+    @extend_schema(request=FactoryEmployeeSerializer, responses={201: FactoryEmployeeSerializer})
+    def post(self, request, factory_id):
+        factory = get_object_or_404(Factory, pk=factory_id)
+
+        # 情況一（前端畫面實際使用）：傳 employee_user_id，把「已註冊的員工帳號」加進工廠
+        if "employee_user_id" in request.data:
+            return self._add_from_account(factory, request.data["employee_user_id"])
+
+        # 情況二（API 文件的格式）：直接傳姓名、職稱、電話，建立沒有帳號的員工資料
+        serializer = FactoryEmployeeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        index = serializer.validated_data.get("employee_index") or next_employee_index()
+        serializer.save(factory=factory, employee_index=index)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    def _add_from_account(self, factory, employee_user_id):
+        account = find_employee_account(employee_user_id)
+        if account is None or account.role != "employee":
+            raise ValidationError({"employee_user_id": "找不到這個員工帳號。"})
+        if Employee.objects.filter(factory=factory, user=account).exists():
+            raise ValidationError({"employee_user_id": "這個帳號已經是這間工廠的員工。"})
+
+        # transaction.atomic：兩件事要嘛都成功、要嘛都不做，避免只做一半
+        with transaction.atomic():
+            # 1. employees 表新增一筆，姓名、職稱、電話從帳號資料複製（依欄位長度截斷）
+            employee = Employee.objects.create(
+                employee_index=next_employee_index(),
+                name=(account.display_name or account.username)[:100],
+                title=account.job_title[:20],
+                phone=account.telephone[:10],
+                factory=factory,
+                user=account,
+            )
+            # 2. 帳號加上這間工廠的權限，登入後就能看到工廠內部資料
+            account.assigned_factories.add(factory)
+
+        return Response(FactoryEmployeeSerializer(employee).data, status=status.HTTP_201_CREATED)
+
+
+class FactoryEmployeeDetailAPIView(APIView):
+    """
+    GET    /api/v1/factories/<factory_id>/employees/<employee_id>：查詢單一員工
+    PATCH  /api/v1/factories/<factory_id>/employees/<employee_id>：修改（只限負責人）
+    DELETE /api/v1/factories/<factory_id>/employees/<employee_id>：刪除（只限負責人）
+    """
+
+    permission_classes = [IsAuthenticated, IsFactoryOwnerOrReadOnly]
+
+    @extend_schema(responses=FactoryEmployeeSerializer)
+    def get(self, request, factory_id, employee_id):
+        # 員工不存在、或不屬於這間工廠，都回傳 404
+        employee = get_object_or_404(Employee, pk=employee_id, factory_id=factory_id)
+        return Response(FactoryEmployeeSerializer(employee).data)
+
+    @extend_schema(request=FactoryEmployeeSerializer, responses=FactoryEmployeeSerializer)
+    def patch(self, request, factory_id, employee_id):
+        employee = get_object_or_404(Employee, pk=employee_id, factory_id=factory_id)
+        # partial=True：只更新有傳來的欄位
+        serializer = FactoryEmployeeSerializer(employee, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+    @extend_schema(responses={204: None})
+    def delete(self, request, factory_id, employee_id):
+        employee = get_object_or_404(Employee, pk=employee_id, factory_id=factory_id)
+        account = employee.user
+        with transaction.atomic():
+            employee.delete()
+            # 有連結帳號的話，一起取消這個帳號的工廠權限
+            if account is not None:
+                account.assigned_factories.remove(factory_id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AvailableEmployeeAPIView(APIView):
+    """
+    GET /api/v1/factories/<factory_id>/available-employees?query=文字
+    搜尋「還沒被指派到任何工廠」的員工帳號，找到回傳一個帳號，找不到回傳 404。
+    比對順序（和前端假資料的規則一樣）：先找 id / 帳號完全相同，再找 id / 帳號 / 顯示名稱包含這段文字。
+    """
+
+    # 搜尋帳號只有負責人需要，所以連 GET 都只限負責人
+    permission_classes = [IsAuthenticated, IsFactoryOwner]
+
+    @extend_schema(
+        parameters=[OpenApiParameter("query", str, description="帳號、顯示名稱或 id")],
+        responses=UserSerializer,
+    )
+    def get(self, request, factory_id):
+        get_object_or_404(Factory, pk=factory_id)
+        query = request.query_params.get("query", "").strip()
+        if not query:
+            return Response({"detail": "找不到可加入的員工帳號。"}, status=status.HTTP_404_NOT_FOUND)
+
+        available = User.objects.filter(role="employee", assigned_factories__isnull=True)
+        exact = Q(username__iexact=query)
+        partial = Q(username__icontains=query) | Q(display_name__icontains=query)
+        if query.isdigit():
+            exact |= Q(pk=int(query))
+            partial |= Q(pk=int(query))
+
+        account = (
+            available.filter(exact).order_by("pk").first()
+            or available.filter(partial).order_by("pk").first()
+        )
+        if account is None:
+            return Response({"detail": "找不到可加入的員工帳號。"}, status=status.HTTP_404_NOT_FOUND)
+        return Response(UserSerializer(account).data)
