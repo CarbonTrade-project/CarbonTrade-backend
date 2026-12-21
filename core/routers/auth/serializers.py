@@ -49,10 +49,21 @@ class RegisterSerializer(serializers.Serializer):
         return value
 
     def validate(self, attrs):
-        if attrs.get("new_factory") and attrs.get("role") != "owner":
+        role = attrs.get("role")
+        single_owned_id = attrs.get("owned_factory_id", "").strip()
+        owned_ids = [fid for fid in attrs.get("owned_factory_ids", []) if str(fid).strip()]
+        new_factory = attrs.get("new_factory")
+
+        if new_factory and role != "owner":
             raise serializers.ValidationError(
                 {"new_factory": "只有廠區負責人（owner）可以在註冊時建立新工廠。"}
             )
+
+        if role == "owner" and not single_owned_id and not owned_ids and not new_factory:
+            raise serializers.ValidationError(
+                {"owned_factory_id": "廠區負責人必須選擇現有工廠或建立新工廠。"}
+            )
+
         return attrs
 
     @transaction.atomic
