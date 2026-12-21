@@ -1,6 +1,7 @@
 from django.db import transaction
 from rest_framework import serializers
 from core.models import User, Factory
+from core.routers.facility.serializers import FactorySerializer
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -38,6 +39,7 @@ class RegisterSerializer(serializers.Serializer):
     assigned_factory_ids = serializers.ListField(
         child=serializers.CharField(), required=False, default=list
     )
+    new_factory = FactorySerializer(required=False, allow_null=True)
     job_title = serializers.CharField(required=False, allow_blank=True, default="")
     telephone = serializers.CharField(required=False, allow_blank=True, default="")
 
@@ -46,11 +48,19 @@ class RegisterSerializer(serializers.Serializer):
             raise serializers.ValidationError("此帳號名稱已被註冊。")
         return value
 
+    def validate(self, attrs):
+        if attrs.get("new_factory") and attrs.get("role") != "owner":
+            raise serializers.ValidationError(
+                {"new_factory": "只有廠區負責人（owner）可以在註冊時建立新工廠。"}
+            )
+        return attrs
+
     @transaction.atomic
     def create(self, validated_data):
         single_owned_id = validated_data.pop("owned_factory_id", "").strip()
         owned_ids = list(validated_data.pop("owned_factory_ids", []))
         assigned_ids = validated_data.pop("assigned_factory_ids", [])
+        new_factory_data = validated_data.pop("new_factory", None)
         password = validated_data.pop("password")
 
         if single_owned_id and single_owned_id not in owned_ids:
@@ -78,7 +88,11 @@ class RegisterSerializer(serializers.Serializer):
                 raise serializers.ValidationError(
                     {"owned_factory_id": f"工廠 {already_owned} 已經有負責人，無法重複綁定。"}
                 )
-        
+
+        if new_factory_data:
+            created_factory = Factory.objects.create(**new_factory_data)
+            factories_to_own.append(created_factory)
+
         user = User(**validated_data)
         if not user.display_name:
             user.display_name = user.username

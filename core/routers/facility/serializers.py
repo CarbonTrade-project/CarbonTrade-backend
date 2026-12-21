@@ -8,13 +8,20 @@ from .swagger_examples import EMPLOYEE_EXAMPLES, FACTORY_EXAMPLES
 
 @extend_schema_serializer(examples=FACTORY_EXAMPLES)
 class FactorySerializer(serializers.ModelSerializer):
-    factory_id = serializers.CharField(source="factory_index")
+    factory_id = serializers.CharField(source="factory_index", max_length=10)
     carbon_balance = serializers.FloatField(source="remaining_carbon_quota")
     latest_sale = serializers.SerializerMethodField()
 
     class Meta:
         model = Factory
-        fields = ["factory_id", "name", "carbon_balance", "latest_sale"]
+        fields = [
+            "factory_id",
+            "name",
+            "address",
+            "purpose",
+            "carbon_balance",
+            "latest_sale",
+        ]
 
     def get_latest_sale(self, obj):
         # 直接讀取 view 中 prefetch_related 載入的快取，0 次額外 SQL

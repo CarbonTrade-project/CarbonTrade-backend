@@ -3,8 +3,15 @@ from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 
 
 class CookieJWTAuthentication(JWTAuthentication):
+    """優先從 Authorization: Bearer <token> 驗證，相容 Cookie access_token。"""
+
     def authenticate(self, request):
-        raw_token = request.COOKIES.get("access_token")
+        header = self.get_header(request)
+        if header is not None:
+            raw_token = self.get_raw_token(header)
+        else:
+            raw_token = request.COOKIES.get("access_token")
+
         if raw_token is None:
             return None
 
