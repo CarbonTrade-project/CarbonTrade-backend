@@ -115,3 +115,34 @@ class RegisterSerializer(serializers.Serializer):
         if assigned_ids:
             user.assigned_factories.set(Factory.objects.filter(factory_index__in=assigned_ids))
         return user
+
+
+class UpdateProfileSerializer(serializers.Serializer):
+    display_name = serializers.CharField(max_length=100, required=False, allow_blank=False)
+    job_title = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    telephone = serializers.CharField(max_length=30, required=False, allow_blank=True)
+    current_password = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    new_password = serializers.CharField(write_only=True, min_length=4, required=False, allow_blank=True)
+
+    def validate(self, attrs):
+        new_password = attrs.get("new_password", "").strip()
+        if new_password:
+            current_password = attrs.get("current_password", "")
+            if not current_password or not self.instance.check_password(current_password):
+                raise serializers.ValidationError({"current_password": "目前密碼不正確。"})
+        return attrs
+
+    def update(self, instance, validated_data):
+        if "display_name" in validated_data:
+            instance.display_name = validated_data["display_name"].strip()
+        if "job_title" in validated_data:
+            instance.job_title = validated_data["job_title"].strip()
+        if "telephone" in validated_data:
+            instance.telephone = validated_data["telephone"].strip()
+
+        new_password = validated_data.get("new_password", "").strip()
+        if new_password:
+            instance.set_password(new_password)
+
+        instance.save()
+        return instance

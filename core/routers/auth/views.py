@@ -5,7 +5,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .serializers import RegisterSerializer, UserSerializer
+from .serializers import (
+    RegisterSerializer,
+    UpdateProfileSerializer,
+    UserSerializer,
+)
 
 
 def _build_auth_payload(user) -> dict:
@@ -26,6 +30,21 @@ class AuthMeAPIView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED,
             )
         return Response(UserSerializer(request.user).data)
+
+    def patch(self, request):
+        if not request.user or not request.user.is_authenticated:
+            return Response(
+                {"code": "UNAUTHORIZED", "message": "尚未登入或憑證已過期。", "details": {}},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+        serializer = UpdateProfileSerializer(
+            instance=request.user,
+            data=request.data,
+            partial=True,
+        )
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        return Response(UserSerializer(user).data, status=status.HTTP_200_OK)
 
 
 class AuthLoginAPIView(APIView):
