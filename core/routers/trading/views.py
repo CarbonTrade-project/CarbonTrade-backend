@@ -14,7 +14,7 @@ from .controllers import CarbonTradeController
 from .serializers import CarbonTradingRecordSerializer, ExchangeSerializer
 from rest_framework.permissions import AllowAny, IsAuthenticated
 
-
+@extend_schema(tags=["Exchanges"])
 class ExchangeListAPIView(APIView):
     @extend_schema(
         parameters=PAGINATION_PARAMS, responses=ExchangeSerializer(many=True)
@@ -38,6 +38,7 @@ class ExchangeListAPIView(APIView):
         serializer.save()
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
+@extend_schema(tags=["Exchanges"])
 class ExchangeDetailAPIView(APIView):
     def get_permissions(self):
             if self.request.method == "GET":
@@ -49,6 +50,7 @@ class ExchangeDetailAPIView(APIView):
         instance = get_object_or_404(Exchange, pk=pk)
         return Response(ExchangeSerializer(instance).data)
 
+@extend_schema(tags=["CarbonTradingRecord"])
 class CarbonTradingRecordListAPIView(APIView):
     @extend_schema(
         parameters=PAGINATION_PARAMS,
@@ -81,7 +83,7 @@ class CarbonTradingRecordListAPIView(APIView):
         controller.execute_trade(serializer)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
-
+@extend_schema(tags=["CarbonTradingRecord"])
 class CarbonTradingRecordDetailAPIView(APIView):
     @extend_schema(responses=CarbonTradingRecordSerializer)
     def get(self, request, pk):
