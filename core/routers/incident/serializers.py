@@ -12,7 +12,7 @@ class ErrorSerializer(serializers.ModelSerializer):
     factory_id = serializers.SerializerMethodField()
     sensor_id = serializers.SerializerMethodField()
     type = serializers.CharField(source="error_type")
-    handling_status = serializers.SerializerMethodField()
+    handling_status = serializers.IntegerField(source="is_handled", required=False)
     log_ids = serializers.SerializerMethodField()
     handler_employee_ids = serializers.SerializerMethodField()
     updated_by = serializers.SerializerMethodField()
