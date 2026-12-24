@@ -4,6 +4,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
+from drf_spectacular.utils import extend_schema
 
 from .serializers import (
     RegisterSerializer,
@@ -19,7 +20,7 @@ def _build_auth_payload(user) -> dict:
         "access_token": str(refresh.access_token),
     }
 
-
+@extend_schema(tags=["Auth"])
 class AuthMeAPIView(APIView):
     permission_classes = [AllowAny]
 
@@ -46,7 +47,7 @@ class AuthMeAPIView(APIView):
         user = serializer.save()
         return Response(UserSerializer(user).data, status=status.HTTP_200_OK)
 
-
+@extend_schema(tags=["Auth"])
 class AuthLoginAPIView(APIView):
     permission_classes = [AllowAny]
 
@@ -61,7 +62,7 @@ class AuthLoginAPIView(APIView):
             )
         return Response(_build_auth_payload(user), status=status.HTTP_200_OK)
 
-
+@extend_schema(tags=["Auth"])
 class AuthRegisterAPIView(APIView):
     permission_classes = [AllowAny]
 
@@ -71,7 +72,7 @@ class AuthRegisterAPIView(APIView):
         user = serializer.save()
         return Response(_build_auth_payload(user), status=status.HTTP_201_CREATED)
 
-
+@extend_schema(tags=["Auth"])
 class AuthLogoutAPIView(APIView):
     permission_classes = [AllowAny]
 

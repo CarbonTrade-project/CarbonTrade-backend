@@ -27,6 +27,7 @@ from django.db import connection, reset_queries, transaction
 from django.db.models import Q
 import time
 
+@extend_schema(tags=["Factories"])
 class FactoryListAPIView(APIView):
     def get_permissions(self):
         if self.request.method == "GET":
@@ -79,6 +80,7 @@ class FactoryListAPIView(APIView):
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 # 針對特定廠房做查詢(GET)、全部更改(PUT)、部分更改(patch)與刪除(DELETE)
+@extend_schema(tags=["Factories"])
 class FactoryDetailAPIView(APIView):
     def get_permissions(self):
         if self.request.method == "GET":
@@ -117,6 +119,7 @@ class FactoryDetailAPIView(APIView):
         instance.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+@extend_schema(tags=["Factories"])
 class FactorySaleListAPIView(APIView):
     permission_classes = [AllowAny]
 
@@ -130,51 +133,6 @@ class FactorySaleListAPIView(APIView):
         )
         serializer = FactorySaleSerializer(sales, many=True)
         return Response({"items": serializer.data})
-
-class EmployeeListAPIView(APIView):
-    @extend_schema(
-        parameters=PAGINATION_PARAMS, responses=EmployeeSerializer(many=True)
-    )
-    @inject
-    def get(
-        self,
-        request,
-        controller: BaseTableController = Provide[Container.base_controller],
-    ):
-        queryset = controller.filter_queryset(
-            Employee.objects.all(), request.query_params
-        )
-        queryset = paginate_queryset(queryset, request.query_params)
-        return Response({"items": EmployeeSerializer(queryset, many=True).data})
-
-    @extend_schema(request=EmployeeSerializer, responses=EmployeeSerializer)
-    def post(self, request):
-        serializer = EmployeeSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
-
-
-class EmployeeDetailAPIView(APIView):
-    @extend_schema(responses=EmployeeSerializer)
-    def get(self, request, pk):
-        instance = get_object_or_404(Employee, pk=pk)
-        return Response({"items": EmployeeSerializer(instance).data})
-
-    @extend_schema(request=EmployeeSerializer, responses=EmployeeSerializer)
-    def put(self, request, pk):
-        instance = get_object_or_404(Employee, pk=pk)
-        serializer = EmployeeSerializer(instance, data=request.data)
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(serializer.data)
-
-    @extend_schema(responses={204: None})
-    def delete(self, request, pk):
-        get_object_or_404(Employee, pk=pk).delete()
-        return Response(status=status.HTTP_204_NO_CONTENT)
-
-
 
 # ===== 廠區頁面：某間工廠底下的員工 =====
 
@@ -196,7 +154,7 @@ def find_employee_account(value):
         condition |= Q(pk=int(value))
     return User.objects.filter(condition).first()
 
-
+@extend_schema(tags=["Employees"])
 class FactoryEmployeeListAPIView(APIView):
     """
     GET  /api/v1/factories/<factory_id>/employees：列出這間工廠的全部員工
@@ -251,7 +209,7 @@ class FactoryEmployeeListAPIView(APIView):
 
         return Response(FactoryEmployeeSerializer(employee).data, status=status.HTTP_201_CREATED)
 
-
+@extend_schema(tags=["Employees"])
 class FactoryEmployeeDetailAPIView(APIView):
     """
     GET    /api/v1/factories/<factory_id>/employees/<employee_id>：查詢單一員工
@@ -287,7 +245,7 @@ class FactoryEmployeeDetailAPIView(APIView):
                 account.assigned_factories.remove(factory_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
-
+@extend_schema(tags=["Employees"])
 class AvailableEmployeeAPIView(APIView):
     """
     GET /api/v1/factories/<factory_id>/available-employees?query=文字

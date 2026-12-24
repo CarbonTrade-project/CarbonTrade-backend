@@ -13,7 +13,7 @@ from core.models import Detection, Error, Handling, Sensor
 
 from .serializers import DetectionSerializer, ErrorSerializer, HandlingSerializer
 
-
+@extend_schema(tags=["Error"])
 class ErrorListAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -62,7 +62,7 @@ class ErrorListAPIView(APIView):
         serializer.save()
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
-
+@extend_schema(tags=["Error"])
 class ErrorDetailAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -89,51 +89,3 @@ class ErrorDetailAPIView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
-
-
-class DetectionListAPIView(APIView):
-    @extend_schema(
-        parameters=PAGINATION_PARAMS, responses=DetectionSerializer(many=True)
-    )
-    @inject
-    def get(
-        self,
-        request,
-        controller: BaseTableController = Provide[Container.base_controller],
-    ):
-        queryset = controller.filter_queryset(
-            Detection.objects.all(), request.query_params
-        )
-        queryset = paginate_queryset(queryset, request.query_params)
-        return Response({"items": DetectionSerializer(queryset, many=True).data})
-
-    @extend_schema(request=DetectionSerializer, responses=DetectionSerializer)
-    def post(self, request):
-        serializer = DetectionSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
-
-
-class HandlingListAPIView(APIView):
-    @extend_schema(
-        parameters=PAGINATION_PARAMS, responses=HandlingSerializer(many=True)
-    )
-    @inject
-    def get(
-        self,
-        request,
-        controller: BaseTableController = Provide[Container.base_controller],
-    ):
-        queryset = controller.filter_queryset(
-            Handling.objects.all(), request.query_params
-        )
-        queryset = paginate_queryset(queryset, request.query_params)
-        return Response({"items": HandlingSerializer(queryset, many=True).data})
-
-    @extend_schema(request=HandlingSerializer, responses=HandlingSerializer)
-    def post(self, request):
-        serializer = HandlingSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
