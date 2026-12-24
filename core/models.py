@@ -54,6 +54,19 @@ class Employee(models.Model):
         related_name='employees',
         verbose_name='建築編號',
     )
+
+    # 對應的登入帳號（用 username 連結）。舊資料沒有帳號，所以可以是空值
+    # 帳號被刪除時，員工資料保留，這一欄改成空值
+    user = models.ForeignKey(
+        'User',
+        to_field='username',
+        db_column='username',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='employee_records',
+        verbose_name='帳號',
+    )
     
     class Meta:
         db_table = 'employees'

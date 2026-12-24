@@ -69,3 +69,32 @@ class EmployeeSerializer(serializers.ModelSerializer):
     class Meta:
         model = Employee
         fields = "__all__"
+
+
+# 廠區頁面用：欄位名稱依前端 docs/api-contract.md 的 EmployeeRecordDto
+class FactoryEmployeeSerializer(serializers.ModelSerializer):
+    # 新增時可以不填，後端會自動產生編號（例如 P000000061）
+    employee_id = serializers.CharField(source="employee_index", max_length=10, required=False)
+    factory_id = serializers.CharField(read_only=True)
+    job_title = serializers.CharField(source="title", max_length=20)
+    telephone = serializers.CharField(source="phone", max_length=10)
+    # 資料庫沒有這個欄位（組員決定先不新增），一律回傳 true
+    is_company_employee = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Employee
+        fields = ["employee_id", "factory_id", "name", "job_title", "telephone", "is_company_employee"]
+
+    def get_is_company_employee(self, obj) -> bool:
+        return True
+
+    def validate_employee_id(self, value):
+        # 新增時才檢查：員工編號是主鍵，不能和現有的重複
+        if self.instance is None and Employee.objects.filter(pk=value).exists():
+            raise serializers.ValidationError("員工編號已存在。")
+        return value
+
+    def update(self, instance, validated_data):
+        # 修改時不允許改員工編號（主鍵），有傳也忽略
+        validated_data.pop("employee_index", None)
+        return super().update(instance, validated_data)
