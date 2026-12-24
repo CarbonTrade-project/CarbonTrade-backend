@@ -94,7 +94,11 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("\n🎉 匯入作業完成！"))
 
     def import_single_sheet(self, xls, sheet_name):
-        df = pd.read_excel(xls, sheet_name=sheet_name)
+        # 員工電話強制用str讀取
+        if sheet_name == "員工":
+            df = pd.read_excel(xls, sheet_name=sheet_name, dtype={"電話": str})
+        else:
+            df = pd.read_excel(xls, sheet_name=sheet_name)
 
         if sheet_name == "工廠":
             objs = [
@@ -147,16 +151,22 @@ class Command(BaseCommand):
             Sensor.objects.bulk_create(objs, ignore_conflicts=True)
 
         elif sheet_name == "員工":
-            objs = [
-                Employee(
-                    employee_index=clean_str(r["員工編號"], 10),
-                    name=clean_str(r["姓名"], 100),
-                    title=clean_str(r["職稱"], 20),
-                    phone=clean_str(r["電話"], 10),
-                    factory_id=clean_str(r["建築編號"], 10),
+            objs = []
+            for _, r in df.iterrows():
+                phone = clean_str(r["電話"], 10)
+                # 如果是 9 碼且開頭不是 0（例如 912345678），自動補回前面的 0
+                if phone and len(phone) == 9 and not phone.startswith("0"):
+                    phone = "0" + phone
+
+                objs.append(
+                    Employee(
+                        employee_index=clean_str(r["員工編號"], 10),
+                        name=clean_str(r["姓名"], 100),
+                        title=clean_str(r["職稱"], 20),
+                        phone=phone,
+                        factory_id=clean_str(r["建築編號"], 10),
+                    )
                 )
-                for _, r in df.iterrows()
-            ]
             Employee.objects.bulk_create(objs, ignore_conflicts=True)
 
         elif sheet_name == "碳交易紀錄":
