@@ -10,7 +10,7 @@ from core.common.controllers import BaseTableController
 from core.common.pagination import PAGINATION_PARAMS, paginate_queryset
 from core.common.permissions import HasValidFactoryApiKey, IsFactoryOwnerOrReadOnly
 from core.containers import Container
-from core.models import Detection, Error, Handling, Sensor, FactoryApiKey
+from core.models import Detection, Error, Handling, Sensor, FactoryApiKey, Factory
 
 from .serializers import DetectionSerializer, ErrorSerializer, HandlingSerializer
 
