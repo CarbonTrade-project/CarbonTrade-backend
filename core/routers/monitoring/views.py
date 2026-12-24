@@ -96,16 +96,44 @@ class SensorDataListAPIView(APIView):
 
 
 class LogListAPIView(APIView):
+    permission_classes = [IsAuthenticated, IsFactoryOwnerOrReadOnly]
+
     @extend_schema(parameters=PAGINATION_PARAMS, responses=LogSerializer(many=True))
     @inject
     def get(
         self,
         request,
+        factory_id=None,
+        sensor_id=None,
         controller: BaseTableController = Provide[Container.base_controller],
     ):
-        queryset = controller.filter_queryset(Log.objects.all(), request.query_params)
+        base_qs = Log.objects.all().order_by("-timestamp")
+        if factory_id and sensor_id:
+            sensor = get_object_or_404(Sensor, pk=sensor_id, factory_id=factory_id)
+            base_qs = base_qs.filter(sensor=sensor)
+
+        queryset = controller.filter_queryset(base_qs, request.query_params)
         queryset = paginate_queryset(queryset, request.query_params)
         return Response({"items": LogSerializer(queryset, many=True).data})
+
+    @extend_schema(request=LogSerializer, responses={201: LogSerializer})
+    def post(self, request, factory_id, sensor_id):
+        sensor = get_object_or_404(Sensor, pk=sensor_id, factory_id=factory_id)
+        serializer = LogSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        new_id = request.data.get("log_id") or f"L{Log.objects.count() + 1:09d}"
+        serializer.save(log_index=new_id, sensor=sensor)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(request=LogSerializer, responses=LogSerializer)
+    def patch(self, request, factory_id, sensor_id, log_id):
+        sensor = get_object_or_404(Sensor, pk=sensor_id, factory_id=factory_id)
+        log = get_object_or_404(Log, pk=log_id, sensor=sensor)
+        serializer = LogSerializer(log, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
 
 
 # ===== 廠區頁面：某間工廠底下的感測器 =====
