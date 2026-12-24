@@ -35,7 +35,14 @@ class ErrorSerializer(serializers.ModelSerializer):
         return self.context.get("factory_id", "")
 
     def get_sensor_id(self, obj):
-        return self.context.get("sensor_id", "")
+        # 單一感測器查詢有傳 context 時，直接用 context 的
+        if "sensor_id" in self.context:
+            return self.context["sensor_id"]
+        # 工廠層級查詢時，從 detections -> log 抓出 sensor_id
+        first_detection = obj.detections.select_related("log").first()
+        if first_detection and first_detection.log:
+            return first_detection.log.sensor_id
+        return ""
 
     def get_handling_status(self, obj):
         return 1 if obj.is_handled else 0
