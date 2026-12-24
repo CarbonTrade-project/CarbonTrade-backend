@@ -22,12 +22,13 @@ class SensorSerializer(serializers.ModelSerializer):
 class FactorySensorSerializer(serializers.ModelSerializer):
     sensor_id = serializers.CharField(source="sensor_index", max_length=10)
     factory_id = serializers.CharField(read_only=True)
+    manufacturer_model = serializers.CharField(source="brand_model", allow_blank=True, required=False)
     measurement_range = serializers.CharField(source="data_range", allow_blank=True, required=False)
     notes = serializers.CharField(source="remark", allow_blank=True, required=False)
 
     class Meta:
         model = Sensor
-        fields = ["sensor_id", "factory_id", "brand_model", "measurement_range", "notes"]
+        fields = ["sensor_id", "factory_id", "manufacturer_model", "measurement_range", "notes"]
 
     def validate_sensor_id(self, value):
         # 新增時才檢查：感測器編號是主鍵，不能和現有的重複
