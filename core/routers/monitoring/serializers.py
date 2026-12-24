@@ -51,6 +51,15 @@ class SensorDataSerializer(serializers.ModelSerializer):
 
 @extend_schema_serializer(examples=LOG_EXAMPLES)
 class LogSerializer(serializers.ModelSerializer):
+    log_id = serializers.CharField(source="log_index", read_only=True)
+    sensor_id = serializers.CharField(read_only=True)
+    timestamp = serializers.DateTimeField(format="%Y-%m-%d %H:%M")
+    log_type = serializers.SerializerMethodField()
+    text = serializers.CharField(source="content")
+
     class Meta:
         model = Log
-        fields = "__all__"
+        fields = ["log_id", "sensor_id", "timestamp", "log_type", "text"]
+
+    def get_log_type(self, obj):
+        return "INFO"

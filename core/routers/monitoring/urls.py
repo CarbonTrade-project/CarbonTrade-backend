@@ -20,6 +20,11 @@ urlpatterns = [
         name="factory-sensor-list",
     ),
     path(
+        "factories/<str:factory_id>/sensors/<str:sensor_id>/logs",
+        LogListAPIView.as_view(),
+        name="factory-sensor-log-list",
+    ),
+    path(
         "factories/<str:factory_id>/sensors/<str:sensor_id>",
         FactorySensorDetailAPIView.as_view(),
         name="factory-sensor-detail",
