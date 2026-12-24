@@ -8,14 +8,24 @@ from rest_framework.permissions import IsAuthenticated
 from django.db.models import Q
 from core.common.controllers import BaseTableController
 from core.common.pagination import PAGINATION_PARAMS, paginate_queryset
+from core.common.permissions import HasValidFactoryApiKey, IsFactoryOwnerOrReadOnly
 from core.containers import Container
-from core.models import Detection, Error, Handling, Sensor
+from core.models import Detection, Error, Handling, Sensor, FactoryApiKey
 
 from .serializers import DetectionSerializer, ErrorSerializer, HandlingSerializer
 
 @extend_schema(tags=["Error"])
 class ErrorListAPIView(APIView):
-    permission_classes = [IsAuthenticated]
+    def get_authenticators(self):
+        # POST 時關閉 JWT 驗證（只用 X-API-Key）
+        if self.request and self.request.method == "POST":
+            return []
+        return super().get_authenticators()
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [HasValidFactoryApiKey()]
+        return [IsAuthenticated(), IsFactoryOwnerOrReadOnly()]
 
     @extend_schema(parameters=PAGINATION_PARAMS, responses=ErrorSerializer(many=True))
     @inject
@@ -89,3 +99,37 @@ class ErrorDetailAPIView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
+
+@extend_schema(tags=["Detections"])
+class DetectionListAPIView(APIView):
+    def get_authenticators(self):
+        if self.request and self.request.method == "POST":
+            return []
+        return super().get_authenticators()
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [HasValidFactoryApiKey()]
+        return [IsAuthenticated()]
+
+    @extend_schema(
+        parameters=PAGINATION_PARAMS, responses=DetectionSerializer(many=True)
+    )
+    @inject
+    def get(
+        self,
+        request,
+        controller: BaseTableController = Provide[Container.base_controller],
+    ):
+        queryset = controller.filter_queryset(
+            Detection.objects.all(), request.query_params
+        )
+        queryset = paginate_queryset(queryset, request.query_params)
+        return Response({"items": DetectionSerializer(queryset, many=True).data})
+
+    @extend_schema(request=DetectionSerializer, responses={201: DetectionSerializer})
+    def post(self, request):
+        serializer = DetectionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED)

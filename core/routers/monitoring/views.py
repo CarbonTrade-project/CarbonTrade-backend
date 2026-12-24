@@ -1,5 +1,6 @@
 from dependency_injector.wiring import Provide, inject
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -7,10 +8,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.common.controllers import BaseTableController
-from core.common.permissions import IsFactoryOwnerOrReadOnly
+from core.common.permissions import HasValidFactoryApiKey, IsFactoryOwnerOrReadOnly
 from core.common.pagination import PAGINATION_PARAMS, paginate_queryset
 from core.containers import Container
-from core.models import Factory, Log, Sensor, SensorData
+from core.models import Factory, FactoryApiKey, Log, Sensor, SensorData
 
 from .serializers import (
     FactorySensorSerializer,
@@ -21,7 +22,16 @@ from .serializers import (
 
 @extend_schema(tags=["Logs"])
 class LogListAPIView(APIView):
-    permission_classes = [IsAuthenticated, IsFactoryOwnerOrReadOnly]
+    def get_authenticators(self):
+        # POST 時關閉 JWT 驗證（只用 X-API-Key）
+        if self.request and self.request.method == "POST":
+            return []
+        return super().get_authenticators()
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [HasValidFactoryApiKey()]
+        return [IsAuthenticated(), IsFactoryOwnerOrReadOnly()]
 
     @extend_schema(parameters=PAGINATION_PARAMS, responses=LogSerializer(many=True))
     @inject

@@ -1,10 +1,10 @@
 from django.contrib.auth import authenticate
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema, inline_serializer
 
 from .serializers import (
     RegisterSerializer,
@@ -50,7 +50,16 @@ class AuthMeAPIView(APIView):
 @extend_schema(tags=["Auth"])
 class AuthLoginAPIView(APIView):
     permission_classes = [AllowAny]
-
+    
+    @extend_schema(
+        request=inline_serializer(
+            name="LoginRequest",
+            fields={
+                "username": serializers.CharField(),
+                "password": serializers.CharField(),
+            },
+        )
+    )
     def post(self, request):
         username = request.data.get("username", "")
         password = request.data.get("password", "")
