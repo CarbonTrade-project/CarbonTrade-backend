@@ -133,3 +133,41 @@ class DetectionListAPIView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+@extend_schema(tags=["Error"])
+class FactoryErrorListAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(parameters=PAGINATION_PARAMS, responses=ErrorSerializer(many=True))
+    @inject
+    def get(
+        self,
+        request,
+        factory_id,
+        controller: BaseTableController = Provide[Container.base_controller],
+    ):
+        get_object_or_404(Factory, pk=factory_id)
+
+        # 透過關聯一路查到 sensor 的 factory_id，不限哪一顆 sensor
+        base_qs = (
+            Error.objects.filter(detections__log__sensor__factory_id=factory_id)
+            .distinct()
+            .prefetch_related("detections", "handlings")
+        )
+        queryset = controller.filter_queryset(base_qs, request.query_params)
+
+        q = request.query_params.get("q", "").strip()
+        if q:
+            queryset = queryset.filter(
+                Q(error_index__icontains=q)
+                | Q(error_type__icontains=q)
+                | Q(description__icontains=q)
+            )
+
+        queryset = paginate_queryset(queryset, request.query_params)
+        serializer = ErrorSerializer(
+            queryset,
+            many=True,
+            context={"factory_id": factory_id},
+        )
+        return Response({"items": serializer.data})

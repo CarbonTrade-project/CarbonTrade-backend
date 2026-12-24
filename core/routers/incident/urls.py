@@ -4,9 +4,13 @@ from .views import (
     ErrorDetailAPIView,
     ErrorListAPIView,
     DetectionListAPIView,
+    FactoryErrorListAPIView,
 )
 
 urlpatterns = [
+    path("factories/<str:factory_id>/sensors/anomalies",
+        FactoryErrorListAPIView.as_view(),
+        name="factory-sensor-anomaly-list",),
     path("factories/<str:factory_id>/sensors/<str:sensor_id>/anomalies",
         ErrorListAPIView.as_view(),
         name="factory-sensor-anomaly-list",),
