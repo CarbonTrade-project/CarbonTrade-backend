@@ -45,3 +45,35 @@ class IsFactoryOwnerOrReadOnly(BasePermission):
 
         # 沒登入時回傳 False，DRF 會自動改回 401（因為使用者還沒驗證身分）
         return is_factory_owner(request.user, view.kwargs.get("factory_id"))
+
+
+class HasValidFactoryApiKey(BasePermission):
+    """檢查 Header 的 X-API-Key 是否合法，且（若有 factory_id）符合該廠房"""
+    message = "無效或缺少 X-API-Key，或此 Key 無權存取該廠房。"
+
+    def has_permission(self, request, view):
+        api_key = request.headers.get("X-API-Key", "").strip()
+        if not api_key:
+            return False
+
+        key_obj = (
+            FactoryApiKey.objects.select_related("factory")
+            .filter(api_key=api_key, is_active=True)
+            .first()
+        )
+        if not key_obj:
+            return False
+
+        # 如果網址裡有帶 factory_id，確保 Key 綁定的工廠跟網址一致
+        factory_id = view.kwargs.get("factory_id")
+        if factory_id and str(key_obj.factory_id) != str(factory_id):
+            return False
+
+        # 把找到的工廠與 key 掛在 request 上，方便 View 直接拿來用
+        request.api_key_obj = key_obj
+        request.api_key_factory = key_obj.factory
+
+        # 更新最後使用時間
+        key_obj.last_used_at = timezone.now()
+        key_obj.save(update_fields=["last_used_at"])
+        return True

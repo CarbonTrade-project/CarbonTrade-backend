@@ -11,7 +11,7 @@ from core.common.controllers import BaseTableController
 from core.common.permissions import IsFactoryOwner, IsFactoryOwnerOrReadOnly
 from core.common.pagination import PAGINATION_PARAMS, paginate_queryset
 from core.containers import Container
-from core.models import Employee, Factory, CarbonTradingRecord, User
+from core.models import Employee, Factory, CarbonTradingRecord, User, FactoryApiKey
 
 from core.routers.auth.serializers import UserSerializer
 
@@ -280,3 +280,49 @@ class AvailableEmployeeAPIView(APIView):
         if account is None:
             return Response({"detail": "找不到可加入的員工帳號。"}, status=status.HTTP_404_NOT_FOUND)
         return Response(UserSerializer(account).data)
+
+
+@extend_schema(tags=["Factories"])
+class FactoryApiKeyAPIView(APIView):
+    """
+    GET  /api/v1/factories/<factory_id>/api-key：查詢這間工廠的 API Key（只限負責人）
+    POST /api/v1/factories/<factory_id>/api-key：產生或重新產生（換發）API Key（只限負責人）
+    """
+    permission_classes = [IsAuthenticated, IsFactoryOwner]
+
+    def get(self, request, factory_id):
+        factory = get_object_or_404(Factory, pk=factory_id)
+        record = FactoryApiKey.objects.filter(factory=factory).first()
+        if not record:
+            return Response(
+                {"detail": "此廠房尚未產生 API Key"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return Response({
+            "factory_id": factory.factory_index,
+            "api_key": record.api_key,
+            "is_active": record.is_active,
+            "updated_at": record.updated_at,
+            "last_used_at": record.last_used_at,
+        })
+
+    def post(self, request, factory_id):
+        factory = get_object_or_404(Factory, pk=factory_id)
+        # update_or_create：沒有就新增，已經有就直接覆蓋成新 Key（舊 Key 立即失效）
+        record, created = FactoryApiKey.objects.update_or_create(
+            factory=factory,
+            defaults={
+                "api_key": FactoryApiKey.generate_key(),
+                "is_active": True,
+            },
+        )
+        return Response(
+            {
+                "factory_id": factory.factory_index,
+                "api_key": record.api_key,
+                "is_active": record.is_active,
+                "updated_at": record.updated_at,
+                "last_used_at": record.last_used_at,
+            },
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
