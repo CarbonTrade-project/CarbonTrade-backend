@@ -8,8 +8,13 @@ from .views import (
 )
 
 urlpatterns = [
-    path("errors/", ErrorListAPIView.as_view(), name="error-list"),
-    path("errors/<str:pk>/", ErrorDetailAPIView.as_view(), name="error-detail"),
+    path("factories/<str:factory_id>/sensors/<str:sensor_id>/anomalies",
+        ErrorListAPIView.as_view(),
+        name="factory-sensor-anomaly-list",),
+    path("factories/<str:factory_id>/sensors/<str:sensor_id>/anomalies/<str:pk>",
+        ErrorDetailAPIView.as_view(),
+        name="factory-sensor-anomaly-detail",),
+    # 原本的 detection / handling 維持不變
     path("detection/", DetectionListAPIView.as_view(), name="detection-list"),
     path("handling/", HandlingListAPIView.as_view(), name="handling-list"),
 ]
