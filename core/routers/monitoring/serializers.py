@@ -47,7 +47,8 @@ class FactorySensorSerializer(serializers.ModelSerializer):
 class SensorDataSerializer(serializers.ModelSerializer):
     class Meta:
         model = SensorData
-        fields = "__all__"
+        fields = "__all__"  # 保留你原本的 fields 設定即可
+        read_only_fields = ["data_index", "sensor"]
 
 
 @extend_schema_serializer(examples=LOG_EXAMPLES)

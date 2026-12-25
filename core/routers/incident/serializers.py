@@ -25,6 +25,7 @@ class ErrorSerializer(serializers.ModelSerializer):
             "sensor_id",
             "type",
             "description",
+            "event",
             "handling_status",
             "log_ids",
             "handler_employee_ids",
