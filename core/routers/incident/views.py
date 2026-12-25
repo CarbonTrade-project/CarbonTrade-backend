@@ -1,12 +1,11 @@
 from dependency_injector.wiring import Provide, inject
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
-from rest_framework import status
-from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
 from django.db.models import Q
 from core.common.controllers import BaseTableController
+from core.common.exceptions import ApiResponse
 from core.common.pagination import PAGINATION_PARAMS, paginate_queryset
 from core.common.permissions import HasValidFactoryApiKey, IsFactoryOwnerOrReadOnly
 from core.containers import Container
@@ -59,7 +58,7 @@ class ErrorListAPIView(APIView):
             many=True,
             context={"factory_id": factory_id, "sensor_id": sensor_id},
         )
-        return Response({"items": serializer.data})
+        return ApiResponse.ok({"items": serializer.data})
 
     @extend_schema(request=ErrorSerializer, responses=ErrorSerializer)
     def post(self, request, factory_id, sensor_id):
@@ -70,7 +69,7 @@ class ErrorListAPIView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return ApiResponse.created(serializer.data)
 
 @extend_schema(tags=["Error"])
 class ErrorDetailAPIView(APIView):
@@ -80,7 +79,7 @@ class ErrorDetailAPIView(APIView):
     def get(self, request, factory_id, sensor_id, pk):
         get_object_or_404(Sensor, pk=sensor_id, factory_id=factory_id)
         instance = get_object_or_404(Error, pk=pk)
-        return Response(
+        return ApiResponse.ok(
             ErrorSerializer(
                 instance, context={"factory_id": factory_id, "sensor_id": sensor_id}
             ).data
@@ -98,7 +97,7 @@ class ErrorDetailAPIView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        return Response(serializer.data)
+        return ApiResponse.ok(serializer.data)
 
 @extend_schema(tags=["Detections"])
 class DetectionListAPIView(APIView):
@@ -125,14 +124,14 @@ class DetectionListAPIView(APIView):
             Detection.objects.all(), request.query_params
         )
         queryset = paginate_queryset(queryset, request.query_params)
-        return Response({"items": DetectionSerializer(queryset, many=True).data})
+        return ApiResponse.ok({"items": DetectionSerializer(queryset, many=True).data})
 
     @extend_schema(request=DetectionSerializer, responses={201: DetectionSerializer})
     def post(self, request):
         serializer = DetectionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return ApiResponse.created(serializer.data)
 
 @extend_schema(tags=["Error"])
 class FactoryErrorListAPIView(APIView):
@@ -152,7 +151,7 @@ class FactoryErrorListAPIView(APIView):
         base_qs = (
             Error.objects.filter(detections__log__sensor__factory_id=factory_id)
             .distinct()
-            .prefetch_related("detections", "handlings")
+            .prefetch_related("detections__log", "handlings")
         )
         queryset = controller.filter_queryset(base_qs, request.query_params)
 
@@ -170,4 +169,4 @@ class FactoryErrorListAPIView(APIView):
             many=True,
             context={"factory_id": factory_id},
         )
-        return Response({"items": serializer.data})
+        return ApiResponse.ok({"items": serializer.data})

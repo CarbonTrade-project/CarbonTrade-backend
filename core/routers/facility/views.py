@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.common.controllers import BaseTableController
+from core.common.exceptions import ApiResponse
 from core.common.permissions import IsFactoryOwner, IsFactoryOwnerOrReadOnly
 from core.common.pagination import PAGINATION_PARAMS, paginate_queryset
 from core.containers import Container
@@ -66,7 +67,7 @@ class FactoryListAPIView(APIView):
         # for i, q in enumerate(connection.queries, 1):
         #     print(f"  [{i}] ({q['time']}s) {q['sql'][:120]}")
         # return Response({"items": data})
-        return Response({"items": serializer.data})
+        return ApiResponse.ok({"items": serializer.data})
 
     # 新增一筆資料
     @extend_schema(request=FactorySerializer, responses=FactorySerializer)
@@ -77,7 +78,7 @@ class FactoryListAPIView(APIView):
         serializer.is_valid(raise_exception=True)
         # 寫入資料庫
         serializer.save()
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return ApiResponse.created(serializer.data)
 
 # 針對特定廠房做查詢(GET)、全部更改(PUT)、部分更改(patch)與刪除(DELETE)
 @extend_schema(tags=["Factories"])
@@ -91,7 +92,7 @@ class FactoryDetailAPIView(APIView):
     def get(self, request, pk):
         instance = get_object_or_404(Factory, pk=pk)
         serializer = FactorySerializer(instance)
-        return Response(serializer.data)
+        return ApiResponse.ok(serializer.data)
 
     # 單筆全部更改
     @extend_schema(request=FactorySerializer, responses=FactorySerializer)
@@ -100,7 +101,7 @@ class FactoryDetailAPIView(APIView):
         serializer = FactorySerializer(instance, data=request.data)
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        return Response(serializer.data)
+        return ApiResponse.ok(serializer.data)
 
     # 單筆部分更改，為了修改剩餘炭餘額
     @extend_schema(request=FactorySerializer, responses=FactorySerializer)
@@ -110,7 +111,7 @@ class FactoryDetailAPIView(APIView):
         serializer = FactorySerializer(instance, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        return Response(serializer.data)
+        return ApiResponse.ok(serializer.data)
     
     # 單筆刪除
     @extend_schema(responses={204: None})
@@ -132,7 +133,7 @@ class FactorySaleListAPIView(APIView):
             .order_by("-traded_at")
         )
         serializer = FactorySaleSerializer(sales, many=True)
-        return Response({"items": serializer.data})
+        return ApiResponse.ok({"items": serializer.data})
 
 # ===== 廠區頁面：某間工廠底下的員工 =====
 
@@ -169,7 +170,7 @@ class FactoryEmployeeListAPIView(APIView):
         # 工廠不存在 → 404；前端收到 404 會顯示成空清單
         factory = get_object_or_404(Factory, pk=factory_id)
         employees = Employee.objects.filter(factory=factory).order_by("employee_index")
-        return Response({"items": FactoryEmployeeSerializer(employees, many=True).data})
+        return ApiResponse.ok({"items": FactoryEmployeeSerializer(employees, many=True).data})
 
     @extend_schema(request=FactoryEmployeeSerializer, responses={201: FactoryEmployeeSerializer})
     def post(self, request, factory_id):
@@ -184,7 +185,7 @@ class FactoryEmployeeListAPIView(APIView):
         serializer.is_valid(raise_exception=True)
         index = serializer.validated_data.get("employee_index") or next_employee_index()
         serializer.save(factory=factory, employee_index=index)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return ApiResponse.created(serializer.data)
 
     def _add_from_account(self, factory, employee_user_id):
         account = find_employee_account(employee_user_id)
@@ -207,7 +208,7 @@ class FactoryEmployeeListAPIView(APIView):
             # 2. 帳號加上這間工廠的權限，登入後就能看到工廠內部資料
             account.assigned_factories.add(factory)
 
-        return Response(FactoryEmployeeSerializer(employee).data, status=status.HTTP_201_CREATED)
+        return ApiResponse.created(FactoryEmployeeSerializer(employee).data)
 
 @extend_schema(tags=["Employees"])
 class FactoryEmployeeDetailAPIView(APIView):
@@ -223,7 +224,7 @@ class FactoryEmployeeDetailAPIView(APIView):
     def get(self, request, factory_id, employee_id):
         # 員工不存在、或不屬於這間工廠，都回傳 404
         employee = get_object_or_404(Employee, pk=employee_id, factory_id=factory_id)
-        return Response(FactoryEmployeeSerializer(employee).data)
+        return ApiResponse.ok(FactoryEmployeeSerializer(employee).data)
 
     @extend_schema(request=FactoryEmployeeSerializer, responses=FactoryEmployeeSerializer)
     def patch(self, request, factory_id, employee_id):
@@ -232,7 +233,7 @@ class FactoryEmployeeDetailAPIView(APIView):
         serializer = FactoryEmployeeSerializer(employee, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        return Response(serializer.data)
+        return ApiResponse.ok(serializer.data)
 
     @extend_schema(responses={204: None})
     def delete(self, request, factory_id, employee_id):
@@ -264,7 +265,10 @@ class AvailableEmployeeAPIView(APIView):
         get_object_or_404(Factory, pk=factory_id)
         query = request.query_params.get("query", "").strip()
         if not query:
-            return Response({"detail": "找不到可加入的員工帳號。"}, status=status.HTTP_404_NOT_FOUND)
+            return ApiResponse.error(
+                message="找不到可加入的員工帳號。",
+                http_status=status.HTTP_404_NOT_FOUND,
+            )
 
         available = User.objects.filter(role="employee", assigned_factories__isnull=True)
         exact = Q(username__iexact=query)
@@ -278,8 +282,11 @@ class AvailableEmployeeAPIView(APIView):
             or available.filter(partial).order_by("pk").first()
         )
         if account is None:
-            return Response({"detail": "找不到可加入的員工帳號。"}, status=status.HTTP_404_NOT_FOUND)
-        return Response(UserSerializer(account).data)
+            return ApiResponse.error(
+                message="找不到可加入的員工帳號。",
+                http_status=status.HTTP_404_NOT_FOUND,
+            )
+        return ApiResponse.ok(UserSerializer(account).data)
 
 
 @extend_schema(tags=["Factories"])
@@ -294,11 +301,11 @@ class FactoryApiKeyAPIView(APIView):
         factory = get_object_or_404(Factory, pk=factory_id)
         record = FactoryApiKey.objects.filter(factory=factory).first()
         if not record:
-            return Response(
-                {"detail": "此廠房尚未產生 API Key"},
-                status=status.HTTP_404_NOT_FOUND,
+            return ApiResponse.error(
+                message="此廠房尚未產生 API Key",
+                http_status=status.HTTP_404_NOT_FOUND,
             )
-        return Response({
+        return ApiResponse.ok({
             "factory_id": factory.factory_index,
             "api_key": record.api_key,
             "is_active": record.is_active,
@@ -316,13 +323,12 @@ class FactoryApiKeyAPIView(APIView):
                 "is_active": True,
             },
         )
-        return Response(
+        return (ApiResponse.created if created else ApiResponse.ok)(
             {
                 "factory_id": factory.factory_index,
                 "api_key": record.api_key,
                 "is_active": record.is_active,
                 "updated_at": record.updated_at,
                 "last_used_at": record.last_used_at,
-            },
-            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+            }
         )

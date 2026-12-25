@@ -1,11 +1,10 @@
 from dependency_injector.wiring import Provide, inject
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
-from rest_framework import status
-from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.common.controllers import BaseTableController
+from core.common.exceptions import ApiResponse
 from core.common.pagination import PAGINATION_PARAMS, paginate_queryset
 from core.containers import Container
 from core.models import CarbonTradingRecord, Exchange
@@ -29,14 +28,14 @@ class ExchangeListAPIView(APIView):
             Exchange.objects.all(), request.query_params
         )
         queryset = paginate_queryset(queryset, request.query_params)
-        return Response({"items": ExchangeSerializer(queryset, many=True).data})
+        return ApiResponse.ok({"items": ExchangeSerializer(queryset, many=True).data})
 
     @extend_schema(request=ExchangeSerializer, responses=ExchangeSerializer)
     def post(self, request):
         serializer = ExchangeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return ApiResponse.created(serializer.data)
 
 @extend_schema(tags=["Exchanges"])
 class ExchangeDetailAPIView(APIView):
@@ -48,7 +47,7 @@ class ExchangeDetailAPIView(APIView):
     @extend_schema(responses=ExchangeSerializer)
     def get(self, request, pk):
         instance = get_object_or_404(Exchange, pk=pk)
-        return Response(ExchangeSerializer(instance).data)
+        return ApiResponse.ok(ExchangeSerializer(instance).data)
 
 @extend_schema(tags=["CarbonTradingRecord"])
 class CarbonTradingRecordListAPIView(APIView):
@@ -66,7 +65,7 @@ class CarbonTradingRecordListAPIView(APIView):
             CarbonTradingRecord.objects.all(), request.query_params
         )
         queryset = paginate_queryset(queryset, request.query_params)
-        return Response({"items": CarbonTradingRecordSerializer(queryset, many=True).data})
+        return ApiResponse.ok({"items": CarbonTradingRecordSerializer(queryset, many=True).data})
 
     @extend_schema(
         request=CarbonTradingRecordSerializer,
@@ -81,14 +80,14 @@ class CarbonTradingRecordListAPIView(APIView):
         serializer = CarbonTradingRecordSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         controller.execute_trade(serializer)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return ApiResponse.created(serializer.data)
 
 @extend_schema(tags=["CarbonTradingRecord"])
 class CarbonTradingRecordDetailAPIView(APIView):
     @extend_schema(responses=CarbonTradingRecordSerializer)
     def get(self, request, pk):
         instance = get_object_or_404(CarbonTradingRecord, pk=pk)
-        return Response(CarbonTradingRecordSerializer(instance).data)
+        return ApiResponse.ok(CarbonTradingRecordSerializer(instance).data)
 
     @extend_schema(
         request=CarbonTradingRecordSerializer,
@@ -101,4 +100,4 @@ class CarbonTradingRecordDetailAPIView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        return Response(serializer.data)
+        return ApiResponse.ok(serializer.data)

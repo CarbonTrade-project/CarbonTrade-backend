@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.common.controllers import BaseTableController
+from core.common.exceptions import ApiResponse
 from core.common.permissions import HasValidFactoryApiKey, IsFactoryOwnerOrReadOnly
 from core.common.pagination import PAGINATION_PARAMS, paginate_queryset
 from core.containers import Container
@@ -46,7 +47,7 @@ class LogListAPIView(APIView):
         base_qs = Log.objects.filter(sensor=sensor).order_by("-timestamp")
         queryset = controller.filter_queryset(base_qs, request.query_params)
         queryset = paginate_queryset(queryset, request.query_params)
-        return Response({"items": LogSerializer(queryset, many=True).data})
+        return ApiResponse.ok({"items": LogSerializer(queryset, many=True).data})
 
     @extend_schema(request=LogSerializer, responses={201: LogSerializer})
     def post(self, request, factory_id, sensor_id):
@@ -56,7 +57,7 @@ class LogListAPIView(APIView):
 
         new_id = request.data.get("log_id") or f"L{Log.objects.count() + 1:09d}"
         serializer.save(log_index=new_id, sensor=sensor)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return ApiResponse.created(serializer.data)
 
 
 @extend_schema(tags=["Logs"])
@@ -70,7 +71,7 @@ class LogDetailAPIView(APIView):
         serializer = LogSerializer(log, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        return Response(serializer.data)
+        return ApiResponse.ok(serializer.data)
 
 
 # ===== 廠區頁面：某間工廠底下的感測器 =====
@@ -91,7 +92,7 @@ class FactorySensorListAPIView(APIView):
         # 工廠不存在 → 404；前端收到 404 會顯示成空清單
         factory = get_object_or_404(Factory, pk=factory_id)
         sensors = Sensor.objects.filter(factory=factory).order_by("sensor_index")
-        return Response({"items": FactorySensorSerializer(sensors, many=True).data})
+        return ApiResponse.ok({"items": FactorySensorSerializer(sensors, many=True).data})
 
     @extend_schema(request=FactorySensorSerializer, responses={201: FactorySensorSerializer})
     def post(self, request, factory_id):
@@ -101,7 +102,7 @@ class FactorySensorListAPIView(APIView):
         serializer.is_valid(raise_exception=True)
         # 工廠由網址決定，不讓前端自己填
         serializer.save(factory=factory)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return ApiResponse.created(serializer.data)
 
 @extend_schema(tags=["Sensors"])
 class FactorySensorDetailAPIView(APIView):
@@ -117,7 +118,7 @@ class FactorySensorDetailAPIView(APIView):
     def get(self, request, factory_id, sensor_id):
         # 同時比對兩個條件：感測器不存在、或不屬於這間工廠，都回傳 404
         sensor = get_object_or_404(Sensor, pk=sensor_id, factory_id=factory_id)
-        return Response(FactorySensorSerializer(sensor).data)
+        return ApiResponse.ok(FactorySensorSerializer(sensor).data)
 
     @extend_schema(request=FactorySensorSerializer, responses=FactorySensorSerializer)
     def patch(self, request, factory_id, sensor_id):
@@ -126,7 +127,7 @@ class FactorySensorDetailAPIView(APIView):
         serializer = FactorySensorSerializer(sensor, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        return Response(serializer.data)
+        return ApiResponse.ok(serializer.data)
 
     @extend_schema(responses={204: None})
     def delete(self, request, factory_id, sensor_id):
