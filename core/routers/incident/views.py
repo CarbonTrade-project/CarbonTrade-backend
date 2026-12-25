@@ -4,10 +4,10 @@ from drf_spectacular.utils import OpenApiExample, extend_schema
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
 from django.db import connection
-from django.db.models import Q
 from core.common.controllers import BaseTableController
 from core.common.exceptions import ApiResponse
 from core.common.pagination import PAGINATION_PARAMS, paginate_queryset
+from core.common.search import SEARCH_PARAM, search_queryset
 from core.common.permissions import HasValidFactoryApiKey, IsFactoryOwnerOrReadOnly
 from core.containers import Container
 from core.models import Detection, Error, Handling, Sensor, FactoryApiKey, Factory
@@ -34,7 +34,7 @@ class ErrorListAPIView(APIView):
             return [HasValidFactoryApiKey()]
         return [IsAuthenticated(), IsFactoryOwnerOrReadOnly()]
 
-    @extend_schema(parameters=PAGINATION_PARAMS, responses=ErrorSerializer(many=True))
+    @extend_schema(parameters=[*PAGINATION_PARAMS, SEARCH_PARAM], responses=ErrorSerializer(many=True))
     @inject
     def get(
         self,
@@ -52,13 +52,12 @@ class ErrorListAPIView(APIView):
         )
         queryset = controller.filter_queryset(base_qs, request.query_params)
 
-        q = request.query_params.get("q", "").strip()
-        if q:
-            queryset = queryset.filter(
-                Q(error_index__icontains=q)
-                | Q(error_type__icontains=q)
-                | Q(description__icontains=q)
-            )
+        # ?q=文字：搜尋異常編號、感測器編號、類型、描述
+        queryset = search_queryset(
+            queryset,
+            request.query_params,
+            ["error_index", "detections__log__sensor__sensor_index", "error_type", "description"],
+        )
 
         queryset = paginate_queryset(queryset, request.query_params)
         serializer = ErrorSerializer(
@@ -182,7 +181,7 @@ class DetectionListAPIView(APIView):
 class FactoryErrorListAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(parameters=PAGINATION_PARAMS, responses=ErrorSerializer(many=True))
+    @extend_schema(parameters=[*PAGINATION_PARAMS, SEARCH_PARAM], responses=ErrorSerializer(many=True))
     @inject
     def get(
         self,
@@ -200,13 +199,12 @@ class FactoryErrorListAPIView(APIView):
         )
         queryset = controller.filter_queryset(base_qs, request.query_params)
 
-        q = request.query_params.get("q", "").strip()
-        if q:
-            queryset = queryset.filter(
-                Q(error_index__icontains=q)
-                | Q(error_type__icontains=q)
-                | Q(description__icontains=q)
-            )
+        # ?q=文字：搜尋異常編號、感測器編號、類型、描述
+        queryset = search_queryset(
+            queryset,
+            request.query_params,
+            ["error_index", "detections__log__sensor__sensor_index", "error_type", "description"],
+        )
 
         queryset = paginate_queryset(queryset, request.query_params)
         serializer = ErrorSerializer(
