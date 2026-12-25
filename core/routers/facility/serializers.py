@@ -1,6 +1,7 @@
 from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
+from core.common.carbon import ANNUAL_CARBON_QUOTA, with_carbon_balance
 from core.models import Employee, Factory, CarbonTradingRecord
 
 from .swagger_examples import EMPLOYEE_EXAMPLES, FACTORY_EXAMPLES
@@ -9,7 +10,9 @@ from .swagger_examples import EMPLOYEE_EXAMPLES, FACTORY_EXAMPLES
 @extend_schema_serializer(examples=FACTORY_EXAMPLES)
 class FactorySerializer(serializers.ModelSerializer):
     factory_id = serializers.CharField(source="factory_index", max_length=10)
-    carbon_balance = serializers.FloatField(source="remaining_carbon_quota")
+    # 碳餘額和碳排都是查詢時算出來的（見 core/common/carbon.py），前端傳來的值會忽略
+    carbon_balance = serializers.SerializerMethodField()
+    carbon_emission = serializers.SerializerMethodField()
     latest_sale = serializers.SerializerMethodField()
 
     class Meta:
@@ -20,8 +23,27 @@ class FactorySerializer(serializers.ModelSerializer):
             "address",
             "purpose",
             "carbon_balance",
+            "carbon_emission",
             "latest_sale",
         ]
+
+    def create(self, validated_data):
+        # remaining_carbon_quota 已經不用來顯示，但資料庫規定必填，所以填入年度額度
+        return Factory.objects.create(
+            remaining_carbon_quota=ANNUAL_CARBON_QUOTA, **validated_data
+        )
+
+    def _carbon(self, obj, field) -> float:
+        # view 用 with_carbon_balance 查詢時已經算好；剛新增的工廠還沒有，才另外查一次
+        if not hasattr(obj, field):
+            obj = with_carbon_balance(Factory.objects.filter(pk=obj.pk)).get()
+        return round(float(getattr(obj, field)), 2)
+
+    def get_carbon_balance(self, obj) -> float:
+        return self._carbon(obj, "carbon_balance")
+
+    def get_carbon_emission(self, obj) -> float:
+        return self._carbon(obj, "carbon_emission")
 
     def get_latest_sale(self, obj):
         # 直接讀取 view 中 prefetch_related 載入的快取，0 次額外 SQL
