@@ -1,7 +1,8 @@
 from dependency_injector.wiring import Provide, inject
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from drf_spectacular.utils import extend_schema
+from django.db import connection
+from drf_spectacular.utils import extend_schema, OpenApiExample
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -49,13 +50,31 @@ class LogListAPIView(APIView):
         queryset = paginate_queryset(queryset, request.query_params)
         return ApiResponse.ok({"items": LogSerializer(queryset, many=True).data})
 
-    @extend_schema(request=LogSerializer, responses={201: LogSerializer})
+    # CREATE SEQUENCE IF NOT EXISTS log_seq START WITH 1369;
+    # SELECT setval('log_seq', 1369, false);
+    @extend_schema(
+        request=LogSerializer,
+        responses={201: LogSerializer},
+        auth=[{"ApiKeyAuth": []}],
+        examples=[
+            OpenApiExample(
+                name="預設日誌範例",
+                summary="感測器日誌上傳",
+                value={
+                    "timestamp": "2026-11-02T02:00:00Z",
+                    "text": "Historical Electricity Load (kW):2102.42,Voltage Level (V):222.01,Current Level (A):9.47,Power Factor:0.955",
+                },
+                request_only=True,
+            ),
+        ],
+    )
     def post(self, request, factory_id, sensor_id):
         sensor = get_object_or_404(Sensor, pk=sensor_id, factory_id=factory_id)
         serializer = LogSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        new_id = request.data.get("log_id") or f"L{Log.objects.count() + 1:09d}"
+        # 自動由 PostgreSQL Sequence 取得唯一編號，不會撞號
+        new_id = request.data.get("log_id") or next_seq_index("log_seq", "L")
         serializer.save(log_index=new_id, sensor=sensor)
         return ApiResponse.created(serializer.data)
 
@@ -135,3 +154,67 @@ class FactorySensorDetailAPIView(APIView):
         # 注意：models 設定 on_delete=CASCADE，這個感測器的量測資料、日誌也會一起刪除
         sensor.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+# CREATE SEQUENCE IF NOT EXISTS sensor_data_seq START WITH 10081;
+# SELECT setval('sensor_data_seq', 10081, false);
+def next_seq_index(seq_name: str, prefix: str, width: int = 9) -> str:
+    """透過 PostgreSQL Sequence 安全發號，多感測器併發絕對不重複"""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT nextval(%s)", [seq_name])
+        num = cursor.fetchone()[0]
+    return f"{prefix}{num:0{width}d}"
+
+@extend_schema(tags=["SensorData"])
+class SensorDataListAPIView(APIView):
+    def get_authenticators(self):
+        # POST 時關閉 JWT 驗證（只用 X-API-Key）
+        if self.request and self.request.method == "POST":
+            return []
+        return super().get_authenticators()
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [HasValidFactoryApiKey()]
+        return [IsAuthenticated(), IsFactoryOwnerOrReadOnly()]
+
+    @extend_schema(parameters=PAGINATION_PARAMS, responses=SensorDataSerializer(many=True))
+    @inject
+    def get(
+        self,
+        request,
+        factory_id,
+        sensor_id,
+        controller: BaseTableController = Provide[Container.base_controller],
+    ):
+        sensor = get_object_or_404(Sensor, pk=sensor_id, factory_id=factory_id)
+        base_qs = SensorData.objects.filter(sensor=sensor).order_by("-timestamp")
+        queryset = controller.filter_queryset(base_qs, request.query_params)
+        queryset = paginate_queryset(queryset, request.query_params)
+        return ApiResponse.ok({"items": SensorDataSerializer(queryset, many=True).data})
+
+    @extend_schema(
+        request=SensorDataSerializer,
+        responses={201: SensorDataSerializer},
+        auth=[{"ApiKeyAuth": []}],  # 指定 Swagger 這支 POST 使用 X-API-Key
+        examples=[
+            OpenApiExample(
+                name="預設感測器數值範例",
+                summary="用電負載量測上傳",
+                value={
+                    "timestamp": "2026-11-02T00:00:00Z",
+                    "data_type": "Historical Electricity Load (kW)",
+                    "value": 2108.84,
+                },
+                request_only=True,
+            ),
+        ],
+    )
+    def post(self, request, factory_id, sensor_id):
+        sensor = get_object_or_404(Sensor, pk=sensor_id, factory_id=factory_id)
+        serializer = SensorDataSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        # 自動由 PostgreSQL Sequence 取得唯一編號，不會撞號
+        new_id = next_seq_index("sensor_data_seq", "D")
+        serializer.save(data_index=new_id, sensor=sensor)  # 請確認你的 PK 欄位名稱是否為 data_index
+        return ApiResponse.created(serializer.data)

@@ -1,8 +1,9 @@
 from dependency_injector.wiring import Provide, inject
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiExample, extend_schema
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
+from django.db import connection
 from django.db.models import Q
 from core.common.controllers import BaseTableController
 from core.common.exceptions import ApiResponse
@@ -12,6 +13,13 @@ from core.containers import Container
 from core.models import Detection, Error, Handling, Sensor, FactoryApiKey, Factory
 
 from .serializers import DetectionSerializer, ErrorSerializer, HandlingSerializer
+
+def next_seq_index(seq_name: str, prefix: str, width: int = 9) -> str:
+    """透過 PostgreSQL Sequence 安全發號，多感測器併發絕對不重複"""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT nextval(%s)", [seq_name])
+        num = cursor.fetchone()[0]
+    return f"{prefix}{num:0{width}d}"
 
 @extend_schema(tags=["Error"])
 class ErrorListAPIView(APIView):
@@ -60,7 +68,26 @@ class ErrorListAPIView(APIView):
         )
         return ApiResponse.ok({"items": serializer.data})
 
-    @extend_schema(request=ErrorSerializer, responses=ErrorSerializer)
+    # CREATE SEQUENCE IF NOT EXISTS error_seq START WITH 22;
+    # SELECT setval('error_seq', 22, false);
+    @extend_schema(
+        request=ErrorSerializer,
+        responses={201: ErrorSerializer},
+        auth=[{"ApiKeyAuth": []}],
+        examples=[
+            OpenApiExample(
+                name="預設異常範例",
+                summary="感測器異常上報",
+                value={
+                    "type": "資料範圍",
+                    "description": "Voltage Level大於250",
+                    "event": "功率因數改善電容器誤投入造成電壓突升",
+                    "handling_status": 0,
+                },
+                request_only=True,
+            ),
+        ],
+    )
     def post(self, request, factory_id, sensor_id):
         get_object_or_404(Sensor, pk=sensor_id, factory_id=factory_id)
         serializer = ErrorSerializer(
@@ -68,7 +95,10 @@ class ErrorListAPIView(APIView):
             context={"factory_id": factory_id, "sensor_id": sensor_id},
         )
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+
+        # 自動由 PostgreSQL Sequence 取得唯一異常編號（需先在 Neon 建 error_seq）
+        new_id = next_seq_index("error_seq", "E")
+        serializer.save(error_index=new_id)
         return ApiResponse.created(serializer.data)
 
 @extend_schema(tags=["Error"])
@@ -126,7 +156,22 @@ class DetectionListAPIView(APIView):
         queryset = paginate_queryset(queryset, request.query_params)
         return ApiResponse.ok({"items": DetectionSerializer(queryset, many=True).data})
 
-    @extend_schema(request=DetectionSerializer, responses={201: DetectionSerializer})
+    @extend_schema(
+        request=DetectionSerializer,
+        responses={201: DetectionSerializer},
+        auth=[{"ApiKeyAuth": []}],
+        examples=[
+            OpenApiExample(
+                name="預設發現範例",
+                summary="將日誌與異常建立關聯",
+                value={
+                    "log": "L000001545",
+                    "error": "E000000022",
+                },
+                request_only=True,
+            ),
+        ],
+    )
     def post(self, request):
         serializer = DetectionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
