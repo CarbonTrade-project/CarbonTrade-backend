@@ -11,6 +11,7 @@ from core.common.controllers import BaseTableController
 from core.common.exceptions import ApiResponse
 from core.common.permissions import IsFactoryOwner, IsFactoryOwnerOrReadOnly
 from core.common.pagination import PAGINATION_PARAMS, paginate_queryset
+from core.common.search import SEARCH_PARAM, search_queryset
 from core.containers import Container
 from core.models import Employee, Factory, CarbonTradingRecord, User, FactoryApiKey
 
@@ -165,11 +166,17 @@ class FactoryEmployeeListAPIView(APIView):
     # 設定 permission_classes 會蓋掉全域預設，所以要再寫一次 IsAuthenticated
     permission_classes = [IsAuthenticated, IsFactoryOwnerOrReadOnly]
 
-    @extend_schema(responses=FactoryEmployeeSerializer(many=True))
+    @extend_schema(parameters=[SEARCH_PARAM], responses=FactoryEmployeeSerializer(many=True))
     def get(self, request, factory_id):
         # 工廠不存在 → 404；前端收到 404 會顯示成空清單
         factory = get_object_or_404(Factory, pk=factory_id)
         employees = Employee.objects.filter(factory=factory).order_by("employee_index")
+        # ?q=文字：搜尋編號、姓名、職稱、電話
+        employees = search_queryset(
+            employees,
+            request.query_params,
+            ["employee_index", "name", "title", "phone"],
+        )
         return ApiResponse.ok({"items": FactoryEmployeeSerializer(employees, many=True).data})
 
     @extend_schema(request=FactoryEmployeeSerializer, responses={201: FactoryEmployeeSerializer})

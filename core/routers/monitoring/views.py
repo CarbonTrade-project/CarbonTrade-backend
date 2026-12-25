@@ -12,6 +12,7 @@ from core.common.controllers import BaseTableController
 from core.common.exceptions import ApiResponse
 from core.common.permissions import HasValidFactoryApiKey, IsFactoryOwnerOrReadOnly
 from core.common.pagination import PAGINATION_PARAMS, paginate_queryset
+from core.common.search import SEARCH_PARAM, search_queryset
 from core.containers import Container
 from core.models import Factory, FactoryApiKey, Log, Sensor, SensorData
 
@@ -106,11 +107,13 @@ class FactorySensorListAPIView(APIView):
     # IsAuthenticated：一定要登入；IsFactoryOwnerOrReadOnly：寫入時要是這間工廠的負責人
     permission_classes = [IsAuthenticated, IsFactoryOwnerOrReadOnly]
 
-    @extend_schema(responses=FactorySensorSerializer(many=True))
+    @extend_schema(parameters=[SEARCH_PARAM], responses=FactorySensorSerializer(many=True))
     def get(self, request, factory_id):
         # 工廠不存在 → 404；前端收到 404 會顯示成空清單
         factory = get_object_or_404(Factory, pk=factory_id)
         sensors = Sensor.objects.filter(factory=factory).order_by("sensor_index")
+        # ?q=文字：只搜尋感測器編號
+        sensors = search_queryset(sensors, request.query_params, ["sensor_index"])
         return ApiResponse.ok({"items": FactorySensorSerializer(sensors, many=True).data})
 
     @extend_schema(request=FactorySensorSerializer, responses={201: FactorySensorSerializer})
