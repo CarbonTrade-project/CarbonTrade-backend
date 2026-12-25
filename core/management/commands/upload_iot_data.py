@@ -4,12 +4,14 @@ import requests
 # ================= 設定區 =================
 BASE_URL = "http://127.0.0.1:8000/api/v1"
 FACTORY_ID = "B000000001"
-API_KEY = "在這裡填入你的_X-API-Key"
-EXCEL_PATH = "CarbonTrade_sensor_test_1102.xlsx"
+API_KEY = "fk_JOtZKPCOkvbtO7gIH2bxriSipoD9bRIC3wdkHYUDqfw"
+EXCEL_PATH = "../CarbonTrade_sensor_test_1102.xlsx"
 
-# 為了避免一開始一次灌 1 萬多筆等太久，可以先設 True 測試前 3 筆
-# 確認沒問題後改成 False 就會全部上傳
-DRY_TEST_LIMIT = None  # 例如填 5 代表每張表只傳前 5 筆；填 None 代表全部傳
+# B000000001 目前擁有的感測器清單 (S000000001 ~ S000000014)
+VALID_SENSORS = {f"S{i:09d}" for i in range(1, 15)}
+
+# 設為 3 只做快速測試；確認沒問題後改成 None 就會上傳 B000000001 的全部資料
+DRY_TEST_LIMIT = 3
 # ==========================================
 
 HEADERS = {
@@ -18,13 +20,11 @@ HEADERS = {
     "X-API-Key": API_KEY,
 }
 
-# 用 Session 複用 HTTP 連線，傳 1 萬筆會快非常多
 session = requests.Session()
 session.headers.update(HEADERS)
 
 
 def format_iso_utc(ts) -> str:
-    """將 Excel 時間轉成 API 需要的 ISO 8601 UTC 字串"""
     return pd.to_datetime(ts).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -45,13 +45,10 @@ def upload_sensor_data(df: pd.DataFrame):
         else:
             print(f"  [失敗] row={idx} sensor={sensor_id} status={resp.status_code} body={resp.text}")
             break
-        if (idx + 1) % 500 == 0:
-            print(f"  已上傳 {idx + 1} / {len(df)} 筆...")
     print(f"[1/4] 完成！成功 {success} 筆")
 
 
 def upload_logs(df: pd.DataFrame) -> dict:
-    """上傳日誌，並回傳 {Excel舊日誌編號: API新日誌編號} 對照表"""
     print(f"\n[2/4] 開始上傳「日誌」，共 {len(df)} 筆...")
     log_id_map = {}
     for idx, row in df.iterrows():
@@ -65,22 +62,19 @@ def upload_logs(df: pd.DataFrame) -> dict:
         resp = session.post(url, json=payload)
         if resp.status_code == 201:
             data = resp.json()
-            # 相容不同回傳格式（直接回傳 dict 或包在 data 裡）
             new_id = data.get("log_index") or data.get("log_id")
             if not new_id and isinstance(data.get("data"), dict):
                 new_id = data["data"].get("log_index") or data["data"].get("log_id")
             log_id_map[old_id] = new_id
+            print(f"  {old_id} -> {new_id} ({sensor_id})")
         else:
             print(f"  [失敗] row={idx} old_id={old_id} status={resp.status_code} body={resp.text}")
             break
-        if (idx + 1) % 200 == 0:
-            print(f"  已上傳 {idx + 1} / {len(df)} 筆...")
     print(f"[2/4] 完成！成功 {len(log_id_map)} 筆")
     return log_id_map
 
 
 def upload_errors(df: pd.DataFrame, default_sensor_id: str) -> dict:
-    """上傳異常，並回傳 {Excel舊異常編號: API新異常編號} 對照表"""
     print(f"\n[3/4] 開始上傳「異常」，共 {len(df)} 筆...")
     error_id_map = {}
     url = f"{BASE_URL}/factories/{FACTORY_ID}/sensors/{default_sensor_id}/anomalies"
@@ -142,13 +136,34 @@ def main():
     df_errors = pd.read_excel(EXCEL_PATH, sheet_name="異常")
     df_detections = pd.read_excel(EXCEL_PATH, sheet_name="發現")
 
-    if DRY_TEST_LIMIT:
-        df_data = df_data.head(DRY_TEST_LIMIT)
-        df_logs = df_logs.head(DRY_TEST_LIMIT)
-        df_errors = df_errors.head(DRY_TEST_LIMIT)
-        df_detections = df_detections.head(DRY_TEST_LIMIT)
+    # 統一去除前後空白
+    df_data["感測器編號"] = df_data["感測器編號"].astype(str).str.strip()
+    df_logs["感測器編號"] = df_logs["感測器編號"].astype(str).str.strip()
+    df_logs["日誌編號"] = df_logs["日誌編號"].astype(str).str.strip()
+    df_errors["異常編號"] = df_errors["異常編號"].astype(str).str.strip()
+    df_detections["日誌編號"] = df_detections["日誌編號"].astype(str).str.strip()
+    df_detections["異常編號"] = df_detections["異常編號"].astype(str).str.strip()
 
-    # 異常 API 路徑需要帶一個該工廠下的 sensor_id（先用日誌第一筆的感測器）
+    # 只篩選屬於 B000000001 (S000000001~S000000014) 的資料
+    df_data = df_data[df_data["感測器編號"].isin(VALID_SENSORS)]
+    df_logs = df_logs[df_logs["感測器編號"].isin(VALID_SENSORS)]
+    b1_log_ids = set(df_logs["日誌編號"])
+    df_detections = df_detections[df_detections["日誌編號"].isin(b1_log_ids)]
+    b1_error_ids = set(df_detections["異常編號"])
+    df_errors = df_errors[df_errors["異常編號"].isin(b1_error_ids)]
+
+    if DRY_TEST_LIMIT:
+        df_detections = df_detections.head(DRY_TEST_LIMIT)
+        needed_logs = set(df_detections["日誌編號"])
+        needed_errors = set(df_detections["異常編號"])
+        df_logs = df_logs[df_logs["日誌編號"].isin(needed_logs)]
+        df_errors = df_errors[df_errors["異常編號"].isin(needed_errors)]
+        df_data = df_data.head(DRY_TEST_LIMIT)
+
+    if df_logs.empty:
+        print("找不到屬於 B000000001 的可測試日誌資料，請確認 Excel 內容。")
+        return
+
     default_sensor_id = str(df_logs.iloc[0]["感測器編號"]).strip()
 
     upload_sensor_data(df_data)
