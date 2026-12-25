@@ -79,7 +79,7 @@ class CarbonTradingRecordListAPIView(APIView):
     ):
         serializer = CarbonTradingRecordSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        controller.execute_trade(serializer)
+        controller.execute_trade(serializer, request.user)
         return ApiResponse.created(serializer.data)
 
 @extend_schema(tags=["CarbonTradingRecord"])
@@ -93,11 +93,17 @@ class CarbonTradingRecordDetailAPIView(APIView):
         request=CarbonTradingRecordSerializer,
         responses=CarbonTradingRecordSerializer,
     )
-    def patch(self, request, pk):
+    @inject
+    def patch(
+        self,
+        request,
+        pk,
+        controller: CarbonTradeController = Provide[Container.carbon_trade_controller],
+    ):
         instance = get_object_or_404(CarbonTradingRecord, pk=pk)
         serializer = CarbonTradingRecordSerializer(
             instance, data=request.data, partial=True
         )
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        controller.update_trade(serializer, request.user)
         return ApiResponse.ok(serializer.data)

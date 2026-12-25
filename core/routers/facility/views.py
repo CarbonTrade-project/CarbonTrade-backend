@@ -7,6 +7,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from core.common.carbon import with_carbon_balance
 from core.common.controllers import BaseTableController
 from core.common.exceptions import ApiResponse
 from core.common.permissions import IsFactoryOwner, IsFactoryOwnerOrReadOnly
@@ -55,7 +56,8 @@ class FactoryListAPIView(APIView):
     ):
         reset_queries()
         start = time.time()
-        base_qs = Factory.objects.all().prefetch_related("trading_records")
+        # with_carbon_balance：在同一次查詢算好每間工廠的碳餘額
+        base_qs = with_carbon_balance(Factory.objects.all()).prefetch_related("trading_records")
         # 通用資料表邏輯控制器：處理動態查詢參數過濾
         queryset = controller.filter_queryset(base_qs, request.query_params)
         # 復原分頁與每頁資料筆數
@@ -91,23 +93,23 @@ class FactoryDetailAPIView(APIView):
     # 單筆查詢
     @extend_schema(responses=FactorySerializer)
     def get(self, request, pk):
-        instance = get_object_or_404(Factory, pk=pk)
+        instance = get_object_or_404(with_carbon_balance(Factory.objects.all()), pk=pk)
         serializer = FactorySerializer(instance)
         return ApiResponse.ok(serializer.data)
 
     # 單筆全部更改
     @extend_schema(request=FactorySerializer, responses=FactorySerializer)
     def put(self, request, pk):
-        instance = get_object_or_404(Factory, pk=pk)
+        instance = get_object_or_404(with_carbon_balance(Factory.objects.all()), pk=pk)
         serializer = FactorySerializer(instance, data=request.data)
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return ApiResponse.ok(serializer.data)
 
-    # 單筆部分更改，為了修改剩餘炭餘額
+    # 單筆部分更改（碳餘額是計算出來的，不能在這裡修改）
     @extend_schema(request=FactorySerializer, responses=FactorySerializer)
     def patch(self, request, pk):
-        instance = get_object_or_404(Factory, pk=pk)
+        instance = get_object_or_404(with_carbon_balance(Factory.objects.all()), pk=pk)
         # partial=True DRF 會關閉必填欄位檢查
         serializer = FactorySerializer(instance, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)

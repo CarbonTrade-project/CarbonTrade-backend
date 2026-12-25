@@ -101,7 +101,7 @@ class RegisterSerializer(serializers.Serializer):
                 )
 
         if new_factory_data:
-            created_factory = Factory.objects.create(**new_factory_data)
+            created_factory = FactorySerializer().create(new_factory_data)
             factories_to_own.append(created_factory)
 
         user = User(**validated_data)
