@@ -21,3 +21,4 @@ class CookieJWTAuthentication(JWTAuthentication):
         except (InvalidToken, TokenError):
             # 憑證過期或無效時，不直接拋錯阻斷請求，而是當作「未登入」交給 Permission 判斷
             return None
+

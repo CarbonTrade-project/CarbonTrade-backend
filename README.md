@@ -20,6 +20,8 @@ uv run python manage.py runserver
 
 web: http://127.0.0.1:8000/api/...
 
+Swagger: http://127.0.0.1:8000/api/docs/
+
 
 Django 標準做法，透過 ORM 自動轉換成 SQL 建表
 - 偵測 models.py 變更並產生遷移檔案 (會在 core/migrations/ 產生 0001_initial.py)

@@ -1,15 +1,21 @@
 from django.urls import path
 
 from .views import (
-    DetectionListAPIView,
     ErrorDetailAPIView,
     ErrorListAPIView,
-    HandlingListAPIView,
+    DetectionListAPIView,
+    FactoryErrorListAPIView,
 )
 
 urlpatterns = [
-    path("errors/", ErrorListAPIView.as_view(), name="error-list"),
-    path("errors/<str:pk>/", ErrorDetailAPIView.as_view(), name="error-detail"),
+    path("factories/<str:factory_id>/sensors/anomalies",
+        FactoryErrorListAPIView.as_view(),
+        name="factory-sensor-anomaly-list",),
+    path("factories/<str:factory_id>/sensors/<str:sensor_id>/anomalies",
+        ErrorListAPIView.as_view(),
+        name="factory-sensor-anomaly-list",),
+    path("factories/<str:factory_id>/sensors/<str:sensor_id>/anomalies/<str:pk>",
+        ErrorDetailAPIView.as_view(),
+        name="factory-sensor-anomaly-detail",),
     path("detection/", DetectionListAPIView.as_view(), name="detection-list"),
-    path("handling/", HandlingListAPIView.as_view(), name="handling-list"),
 ]

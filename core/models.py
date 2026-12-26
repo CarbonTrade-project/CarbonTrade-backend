@@ -1,3 +1,4 @@
+import secrets
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 
@@ -53,6 +54,19 @@ class Employee(models.Model):
         on_delete=models.CASCADE,
         related_name='employees',
         verbose_name='建築編號',
+    )
+
+    # 對應的登入帳號（用 username 連結）。舊資料沒有帳號，所以可以是空值
+    # 帳號被刪除時，員工資料保留，這一欄改成空值
+    user = models.ForeignKey(
+        'User',
+        to_field='username',
+        db_column='username',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='employee_records',
+        verbose_name='帳號',
     )
     
     class Meta:
@@ -242,3 +256,33 @@ class User(AbstractUser):
 
     class Meta:
         db_table = "users"
+
+# 上傳需要用的API key/token
+class FactoryApiKey(models.Model):
+    # OneToOneField 同時擔任主鍵，確保一間工廠只能有一把 API Key
+    factory = models.OneToOneField(
+        Factory,
+        to_field="factory_index",
+        db_column="factory_index",
+        primary_key=True,
+        on_delete=models.CASCADE,
+        related_name="api_key_record",
+        verbose_name="工廠編號",
+    )
+    api_key = models.CharField(
+        max_length=64,
+        unique=True,
+        db_index=True,
+        verbose_name="API Key",
+    )
+    is_active = models.BooleanField(default=True, verbose_name="是否啟用")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="建立時間")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="最後更新時間")
+    last_used_at = models.DateTimeField(null=True, blank=True, verbose_name="最後上傳時間")
+
+    class Meta:
+        db_table = "factory_api_keys"
+
+    @staticmethod
+    def generate_key():
+        return f"fk_{secrets.token_urlsafe(32)}"
