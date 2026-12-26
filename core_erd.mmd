@@ -1,0 +1,96 @@
+erDiagram
+Factory {
+  varchar factory_index pk
+  varchar name 
+  varchar address 
+  varchar purpose 
+  numeric remaining_carbon_quota 
+}
+Sensor {
+  varchar sensor_index pk
+  varchar brand_model 
+  text data_range 
+  text remark 
+  varchar factory_id 
+}
+Employee {
+  varchar employee_index pk
+  varchar name 
+  varchar title 
+  varchar phone 
+  varchar factory_id 
+}
+SensorData {
+  varchar data_index pk
+  timestamp_with_time_zone timestamp 
+  varchar data_type 
+  numeric value 
+  varchar sensor_id 
+}
+Log {
+  varchar log_index pk
+  timestamp_with_time_zone timestamp 
+  text content 
+  varchar sensor_id 
+}
+Error {
+  varchar error_index pk
+  varchar error_type 
+  text description 
+  text event 
+  boolean is_handled 
+}
+Detection {
+  bigint id pk
+  varchar log_id 
+  varchar error_id 
+}
+Handling {
+  bigint id pk
+  varchar error_id 
+  varchar employee_id 
+}
+Exchange {
+  varchar name pk
+  varchar country 
+  varchar currency 
+}
+CarbonTradingRecord {
+  varchar record_index pk
+  timestamp_with_time_zone traded_at 
+  integer amount 
+  numeric unit_price 
+  boolean is_paid 
+  varchar exchange_id 
+  varchar factory_id 
+}
+User {
+  bigint id pk
+  varchar password 
+  timestamp_with_time_zone last_login 
+  boolean is_superuser 
+  varchar username 
+  varchar first_name 
+  varchar last_name 
+  varchar email 
+  boolean is_staff 
+  boolean is_active 
+  timestamp_with_time_zone date_joined 
+  varchar display_name 
+  varchar role 
+  varchar job_title 
+  varchar telephone 
+}
+Employee }|--|| Factory: ""
+Log }|--|| Sensor: ""
+Sensor }|--|| Factory: ""
+SensorData }|--|| Sensor: ""
+CarbonTradingRecord }|--|| Exchange: ""
+CarbonTradingRecord }|--|| Factory: ""
+Detection }|--|| Log: ""
+Detection }|--|| Error: ""
+Factory }|--|{ User: ""
+Handling }|--|| Error: ""
+Handling }|--|| Employee: ""
+User }|--|{ Group: ""
+User }|--|{ Permission: ""
