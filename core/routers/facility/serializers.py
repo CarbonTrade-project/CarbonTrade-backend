@@ -2,7 +2,7 @@ from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
 from core.common.carbon import ANNUAL_CARBON_QUOTA, with_carbon_balance
-from core.models import Employee, Factory, CarbonTradingRecord
+from core.models import Employee, Factory, CarbonTradingRecord, FactoryApiKey
 
 from .swagger_examples import EMPLOYEE_EXAMPLES, FACTORY_EXAMPLES
 
@@ -120,3 +120,31 @@ class FactoryEmployeeSerializer(serializers.ModelSerializer):
         # 修改時不允許改員工編號（主鍵），有傳也忽略
         validated_data.pop("employee_index", None)
         return super().update(instance, validated_data)
+
+
+class FactoryApiKeySerializer(serializers.ModelSerializer):
+    # 對齊前端 ApiKeyDto 欄位
+    id = serializers.SerializerMethodField()
+    key = serializers.CharField(source="api_key", read_only=True)
+    factory_id = serializers.CharField(source="factory.factory_index", read_only=True)
+    created_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = FactoryApiKey
+        fields = [
+            "id",
+            "name",
+            "key",
+            "factory_id",
+            "created_by_name",
+            "created_at",
+        ]
+
+    def get_id(self, obj) -> int:
+        # 一間工廠目前只有一把 Key（主鍵是 factory_index）
+        return 1
+
+    def get_created_by_name(self, obj) -> str:
+        request = self.context.get("request")
+        username = getattr(getattr(request, "user", None), "username", "")
+        return username or obj.factory.factory_index

@@ -23,6 +23,7 @@ from .serializers import (
     FactoryEmployeeSerializer,
     FactorySaleSerializer,
     FactorySerializer,
+    FactoryApiKeySerializer,
 )
 from rest_framework.permissions import AllowAny, IsAuthenticated
 
@@ -301,8 +302,8 @@ class AvailableEmployeeAPIView(APIView):
 @extend_schema(tags=["Factories"])
 class FactoryApiKeyAPIView(APIView):
     """
-    GET  /api/v1/factories/<factory_id>/api-key：查詢這間工廠的 API Key（只限負責人）
-    POST /api/v1/factories/<factory_id>/api-key：產生或重新產生（換發）API Key（只限負責人）
+    GET  /api/v1/factories/<factory_id>/api-keys：查詢這間工廠的 API Key（只限負責人）
+    POST /api/v1/factories/<factory_id>/api-keys：產生或重新產生（換發）API Key（只限負責人）
     """
     permission_classes = [IsAuthenticated, IsFactoryOwner]
 
@@ -310,24 +311,14 @@ class FactoryApiKeyAPIView(APIView):
         factory = get_object_or_404(Factory, pk=factory_id)
         record = FactoryApiKey.objects.filter(factory=factory).first()
         if not record:
-            return ApiResponse.error(
-                message="此廠房尚未產生 API Key",
-                http_status=status.HTTP_404_NOT_FOUND,
-            )
-        return ApiResponse.ok({
-            "factory_id": factory.factory_index,
-            "name": record.name,
-            "api_key": record.api_key,
-            "is_active": record.is_active,
-            "updated_at": record.updated_at,
-            "last_used_at": record.last_used_at,
-        })
+            return ApiResponse.ok({"items": []})
+        data = FactoryApiKeySerializer(record, context={"request": request}).data
+        return ApiResponse.ok({"items": [data]})
 
     def post(self, request, factory_id):
         factory = get_object_or_404(Factory, pk=factory_id)
         key_name = str(request.data.get("name", "")).strip()
 
-        # update_or_create：沒有就新增，已經有就直接覆蓋成新 Key（舊 Key 立即失效）
         record, created = FactoryApiKey.objects.update_or_create(
             factory=factory,
             defaults={
@@ -336,13 +327,5 @@ class FactoryApiKeyAPIView(APIView):
                 "is_active": True,
             },
         )
-        return (ApiResponse.created if created else ApiResponse.ok)(
-            {
-                "factory_id": factory.factory_index,
-                "name": record.name,
-                "api_key": record.api_key,
-                "is_active": record.is_active,
-                "updated_at": record.updated_at,
-                "last_used_at": record.last_used_at,
-            }
-        )
+        data = FactoryApiKeySerializer(record, context={"request": request}).data
+        return (ApiResponse.created if created else ApiResponse.ok)(data)
