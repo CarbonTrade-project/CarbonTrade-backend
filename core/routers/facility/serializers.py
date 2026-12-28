@@ -31,6 +31,9 @@ class FactorySerializer(serializers.ModelSerializer):
         # 工廠編號是主鍵，修改時不能更換，否則會變成新增另一間工廠
         if self.instance is not None and value != self.instance.pk:
             raise serializers.ValidationError("工廠編號不能修改。")
+        # 新增時（包含註冊時建立新工廠）編號不能和現有的重複
+        if self.instance is None and Factory.objects.filter(pk=value).exists():
+            raise serializers.ValidationError("這個工廠編號已經存在。")
         return value
 
     def create(self, validated_data):
