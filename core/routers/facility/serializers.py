@@ -123,8 +123,7 @@ class FactoryEmployeeSerializer(serializers.ModelSerializer):
 
 
 class FactoryApiKeySerializer(serializers.ModelSerializer):
-    # 對齊前端 ApiKeyDto 欄位
-    id = serializers.SerializerMethodField()
+    uid = serializers.CharField(read_only=True)
     key = serializers.CharField(source="api_key", read_only=True)
     factory_id = serializers.CharField(source="factory.factory_index", read_only=True)
     created_by_name = serializers.SerializerMethodField()
@@ -132,17 +131,13 @@ class FactoryApiKeySerializer(serializers.ModelSerializer):
     class Meta:
         model = FactoryApiKey
         fields = [
-            "id",
+            "uid",
             "name",
             "key",
             "factory_id",
             "created_by_name",
             "created_at",
         ]
-
-    def get_id(self, obj) -> int:
-        # 一間工廠目前只有一把 Key（主鍵是 factory_index）
-        return 1
 
     def get_created_by_name(self, obj) -> str:
         request = self.context.get("request")
