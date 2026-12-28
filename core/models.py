@@ -259,7 +259,6 @@ class User(AbstractUser):
 
 # 上傳需要用的API key/token
 class FactoryApiKey(models.Model):
-    # OneToOneField 同時擔任主鍵，確保一間工廠只能有一把 API Key
     factory = models.OneToOneField(
         Factory,
         to_field="factory_index",
@@ -268,6 +267,12 @@ class FactoryApiKey(models.Model):
         on_delete=models.CASCADE,
         related_name="api_key_record",
         verbose_name="工廠編號",
+    )
+    name = models.CharField(
+        max_length=100,
+        blank=True,
+        default="api-key",
+        verbose_name="API Key 名稱",
     )
     api_key = models.CharField(
         max_length=64,

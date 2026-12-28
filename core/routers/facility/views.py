@@ -316,6 +316,7 @@ class FactoryApiKeyAPIView(APIView):
             )
         return ApiResponse.ok({
             "factory_id": factory.factory_index,
+            "name": record.name,
             "api_key": record.api_key,
             "is_active": record.is_active,
             "updated_at": record.updated_at,
@@ -324,10 +325,13 @@ class FactoryApiKeyAPIView(APIView):
 
     def post(self, request, factory_id):
         factory = get_object_or_404(Factory, pk=factory_id)
+        key_name = str(request.data.get("name", "")).strip()
+
         # update_or_create：沒有就新增，已經有就直接覆蓋成新 Key（舊 Key 立即失效）
         record, created = FactoryApiKey.objects.update_or_create(
             factory=factory,
             defaults={
+                "name": key_name,
                 "api_key": FactoryApiKey.generate_key(),
                 "is_active": True,
             },
@@ -335,6 +339,7 @@ class FactoryApiKeyAPIView(APIView):
         return (ApiResponse.created if created else ApiResponse.ok)(
             {
                 "factory_id": factory.factory_index,
+                "name": record.name,
                 "api_key": record.api_key,
                 "is_active": record.is_active,
                 "updated_at": record.updated_at,
