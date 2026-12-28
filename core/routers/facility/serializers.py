@@ -27,6 +27,12 @@ class FactorySerializer(serializers.ModelSerializer):
             "latest_sale",
         ]
 
+    def validate_factory_id(self, value):
+        # 工廠編號是主鍵，修改時不能更換，否則會變成新增另一間工廠
+        if self.instance is not None and value != self.instance.pk:
+            raise serializers.ValidationError("工廠編號不能修改。")
+        return value
+
     def create(self, validated_data):
         # remaining_carbon_quota 已經不用來顯示，但資料庫規定必填，所以填入年度額度
         return Factory.objects.create(
