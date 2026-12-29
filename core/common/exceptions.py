@@ -4,6 +4,8 @@ from django.conf import settings
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
+from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
 
 logger = logging.getLogger(__name__)
 
@@ -134,3 +136,34 @@ def custom_exception_handler(exc, context):
         http_status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         debug=debug,
     )
+
+
+@csrf_exempt
+def custom_404_handler(request, exception=None):
+    payload = {
+        "code": "NOT_FOUND",
+        "message": f"找不到 API 路徑",
+        "details": {},
+    }
+    if settings.DEBUG:
+        payload["debug"] = {
+            "exception": "Resolver404",
+            "method": request.method,
+            "path": request.path,
+        }
+    return JsonResponse(payload, status=404)
+
+
+def custom_500_handler(request):
+    payload = {
+        "code": "INTERNAL_SERVER_ERROR",
+        "message": "伺服器處理請求時發生錯誤，請稍後再試。",
+        "details": {},
+    }
+    if settings.DEBUG:
+        payload["debug"] = {
+            "exception": "ServerError",
+            "method": request.method,
+            "path": request.path,
+        }
+    return JsonResponse(payload, status=500)

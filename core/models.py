@@ -1,5 +1,5 @@
 import secrets
-from django.db import models
+from django.db import models, connection
 from django.contrib.auth.models import AbstractUser
 
 # 廠房
@@ -259,15 +259,25 @@ class User(AbstractUser):
 
 # 上傳需要用的API key/token
 class FactoryApiKey(models.Model):
-    # OneToOneField 同時擔任主鍵，確保一間工廠只能有一把 API Key
-    factory = models.OneToOneField(
+    uid = models.CharField(
+        max_length=10,
+        primary_key=True,
+        editable=False,
+        verbose_name="API Key UID",
+    )
+    factory = models.ForeignKey(
         Factory,
         to_field="factory_index",
         db_column="factory_index",
-        primary_key=True,
         on_delete=models.CASCADE,
-        related_name="api_key_record",
+        related_name="api_keys",
         verbose_name="工廠編號",
+    )
+    name = models.CharField(
+        max_length=100,
+        blank=True,
+        default="api-key",
+        verbose_name="API Key 名稱",
     )
     api_key = models.CharField(
         max_length=64,
@@ -286,3 +296,17 @@ class FactoryApiKey(models.Model):
     @staticmethod
     def generate_key():
         return f"fk_{secrets.token_urlsafe(32)}"
+
+    @staticmethod
+    def generate_uid():
+        """使用 PostgreSQL Sequence 產生防併發衝突的 A000000001 格式 UID"""
+        with connection.cursor() as cursor:
+            cursor.execute("CREATE SEQUENCE IF NOT EXISTS factory_api_key_uid_seq START 1;")
+            cursor.execute("SELECT nextval('factory_api_key_uid_seq');")
+            next_num = cursor.fetchone()[0]
+        return f"A{next_num:09d}"
+
+    def save(self, *args, **kwargs):
+        if not self.uid:
+            self.uid = self.generate_uid()
+        super().save(*args, **kwargs)
