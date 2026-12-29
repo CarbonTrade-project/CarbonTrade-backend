@@ -88,20 +88,22 @@ class FactoryListAPIView(APIView):
 @extend_schema(tags=["Factories"])
 class FactoryDetailAPIView(APIView):
     def get_permissions(self):
+        # 查詢開放給所有人；修改、刪除只限這間工廠的負責人
         if self.request.method == "GET":
             return [AllowAny()]
-        return [IsAuthenticated()]
+        return [IsAuthenticated(), IsFactoryOwnerOrReadOnly()]
+
     # 單筆查詢
     @extend_schema(responses=FactorySerializer)
-    def get(self, request, pk):
-        instance = get_object_or_404(with_carbon_balance(Factory.objects.all()), pk=pk)
+    def get(self, request, factory_id):
+        instance = get_object_or_404(with_carbon_balance(Factory.objects.all()), pk=factory_id)
         serializer = FactorySerializer(instance)
         return ApiResponse.ok(serializer.data)
 
     # 單筆全部更改
     @extend_schema(request=FactorySerializer, responses=FactorySerializer)
-    def put(self, request, pk):
-        instance = get_object_or_404(with_carbon_balance(Factory.objects.all()), pk=pk)
+    def put(self, request, factory_id):
+        instance = get_object_or_404(with_carbon_balance(Factory.objects.all()), pk=factory_id)
         serializer = FactorySerializer(instance, data=request.data)
         serializer.is_valid(raise_exception=True)
         serializer.save()
@@ -109,8 +111,8 @@ class FactoryDetailAPIView(APIView):
 
     # 單筆部分更改（碳餘額是計算出來的，不能在這裡修改）
     @extend_schema(request=FactorySerializer, responses=FactorySerializer)
-    def patch(self, request, pk):
-        instance = get_object_or_404(with_carbon_balance(Factory.objects.all()), pk=pk)
+    def patch(self, request, factory_id):
+        instance = get_object_or_404(with_carbon_balance(Factory.objects.all()), pk=factory_id)
         # partial=True DRF 會關閉必填欄位檢查
         serializer = FactorySerializer(instance, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
@@ -119,8 +121,8 @@ class FactoryDetailAPIView(APIView):
     
     # 單筆刪除
     @extend_schema(responses={204: None})
-    def delete(self, request, pk):
-        instance = get_object_or_404(Factory, pk=pk)
+    def delete(self, request, factory_id):
+        instance = get_object_or_404(Factory, pk=factory_id)
         instance.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
