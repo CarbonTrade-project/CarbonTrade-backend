@@ -191,25 +191,39 @@ class FactoryErrorListAPIView(APIView):
     ):
         get_object_or_404(Factory, pk=factory_id)
 
-        # 透過關聯一路查到 sensor 的 factory_id，不限哪一顆 sensor
         base_qs = (
             Error.objects.filter(detections__log__sensor__factory_id=factory_id)
             .distinct()
-            .prefetch_related("detections__log", "handlings")
+            .prefetch_related("detections__log__sensor", "handlings")
         )
         queryset = controller.filter_queryset(base_qs, request.query_params)
-
-        # ?q=文字：搜尋異常編號、感測器編號、類型、描述
         queryset = search_queryset(
             queryset,
             request.query_params,
             ["error_index", "detections__log__sensor__sensor_index", "error_type", "description"],
         )
 
-        queryset = paginate_queryset(queryset, request.query_params)
-        serializer = ErrorSerializer(
-            queryset,
-            many=True,
-            context={"factory_id": factory_id},
-        )
-        return ApiResponse.ok({"items": serializer.data})
+        items = []
+        for error in queryset:
+            # 找出這筆異常在「目前這間工廠」涉及哪些感測器（保持排序穩定）
+            sensor_ids = sorted({
+                det.log.sensor_id
+                for det in error.detections.all()
+                if det.log and det.log.sensor.factory_id == factory_id
+            })
+
+            for sensor_id in sensor_ids:
+                data = ErrorSerializer(
+                    error,
+                    context={"factory_id": factory_id, "sensor_id": sensor_id},
+                ).data
+                # 確保只回傳「這顆感測器」對應的 log_ids
+                data["sensor_id"] = sensor_id
+                data["log_ids"] = [
+                    det.log_id
+                    for det in error.detections.all()
+                    if det.log and det.log.sensor_id == sensor_id
+                ]
+                items.append(data)
+
+        return ApiResponse.ok({"items": items})
