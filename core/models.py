@@ -128,6 +128,13 @@ class Error(models.Model):
     description = models.TextField(verbose_name='異常描述')
     event = models.TextField(verbose_name='事件')
     is_handled = models.BooleanField(default=False, verbose_name='處理情況')
+    handler_employee_ids = models.CharField(
+        max_length=10,
+        null=True,
+        blank=True,
+        default=None,
+        verbose_name='處理員工編號',
+    )
     
     class Meta:
         db_table = 'errors'

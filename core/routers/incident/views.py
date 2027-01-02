@@ -10,7 +10,7 @@ from core.common.pagination import PAGINATION_PARAMS, paginate_queryset
 from core.common.search import SEARCH_PARAM, search_queryset
 from core.common.permissions import HasValidFactoryApiKey, IsFactoryOwnerOrReadOnly
 from core.containers import Container
-from core.models import Detection, Error, Handling, Sensor, FactoryApiKey, Factory
+from core.models import Detection, Error, Handling, Sensor, FactoryApiKey, Factory, Employee
 
 from .serializers import DetectionSerializer, ErrorSerializer, HandlingSerializer
 
@@ -118,14 +118,32 @@ class ErrorDetailAPIView(APIView):
     def patch(self, request, factory_id, sensor_id, pk):
         get_object_or_404(Sensor, pk=sensor_id, factory_id=factory_id)
         instance = get_object_or_404(Error, pk=pk)
+
+        data = request.data.copy()
+        handling_status = str(data.get("handling_status"))
+        emp = Employee.objects.filter(user=request.user, factory_id=factory_id).first()
+
+        if handling_status in ("1", "true", "True"):
+            # 改為「已處理」：自動填入目前登入的員工編號
+            if emp:
+                data["handler_employee_ids"] = emp.employee_index
+        elif handling_status in ("0", "false", "False"):
+            # 改回「未處理」：清空最後處理人員
+            data["handler_employee_ids"] = None
+
         serializer = ErrorSerializer(
             instance,
-            data=request.data,
+            data=data,
             partial=True,
             context={"factory_id": factory_id, "sensor_id": sensor_id},
         )
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        error = serializer.save()
+
+        # 只有在「已處理 (1)」時，才同步在 handling 表新增紀錄
+        if handling_status in ("1", "true", "True") and emp:
+            Handling.objects.get_or_create(error=error, employee=emp)
+
         return ApiResponse.ok(serializer.data)
 
 @extend_schema(tags=["Detections"])
